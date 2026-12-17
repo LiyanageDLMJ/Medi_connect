@@ -14,6 +14,7 @@ import Sidebar from "../components/NavBar/Sidebar";
 import DoctorForm from "../../../LoginRegister/register/forms/DoctorForm";
 import SidebarWrapper from "../../../Components/SidebarWrapper";
 import { useFormContext } from "../../../context/FormContext";
+import { authHeaders } from "../../../api/files";
 import UpdateCV02 from "./UpdateCV02";
 
 export default function UpdateCV01() {
@@ -34,7 +35,9 @@ export default function UpdateCV01() {
         const API_BASE = window.location.origin.includes("localhost")
           ? "http://localhost:3000"
           : window.location.origin;
-        const res = await fetch(`${API_BASE}/profile/${userId}`);
+        const res = await fetch(`${API_BASE}/profile`, {
+          headers: { ...authHeaders(), "x-user-id": userId },
+        });
         if (!res.ok) throw new Error("Failed to fetch user profile");
         const data = await res.json();
 
