@@ -1,4 +1,3 @@
-import cloudinary from "../../Config/cloudinaryConfig";
 import { Request, Response } from "express";
 import JobApplication from "../../models/JobApplication";
 import Job from "../../models/Job";

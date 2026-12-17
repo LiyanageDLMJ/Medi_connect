@@ -10,9 +10,6 @@ const REQUIRED = [
   'JWT_SECRET',
   'SUPABASE_URL',
   'SUPABASE_SECRET_KEY',
-  'CLOUDINARY_CLOUD_NAME',
-  'CLOUDINARY_API_KEY',
-  'CLOUDINARY_API_SECRET',
   'EMAIL_USER',
   'EMAIL_PASS',
 ] as const;
@@ -28,7 +25,6 @@ export interface AppConfig {
   mongoUri: string;
   jwtSecret: string;
   supabase: { url: string; secretKey: string };
-  cloudinary: { cloudName: string; apiKey: string; apiSecret: string };
   email: { user: string; pass: string };
 }
 
@@ -78,11 +74,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     supabase: {
       url: read('SUPABASE_URL').replace(/\/+$/, ''),
       secretKey: read('SUPABASE_SECRET_KEY'),
-    },
-    cloudinary: {
-      cloudName: read('CLOUDINARY_CLOUD_NAME'),
-      apiKey: read('CLOUDINARY_API_KEY'),
-      apiSecret: read('CLOUDINARY_API_SECRET'),
     },
     email: { user: read('EMAIL_USER'), pass: read('EMAIL_PASS') },
   };

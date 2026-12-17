@@ -12,6 +12,7 @@ jest.mock('@supabase/supabase-js', () => ({
         upload: async (name: string, content: Buffer) => { bucket.set(name, content); return { error: null }; },
         download: async (name: string) =>
           bucket.has(name) ? { data: new Blob([new Uint8Array(bucket.get(name)!)]), error: null } : { data: null, error: { message: 'missing' } },
+        getPublicUrl: (name: string) => ({ data: { publicUrl: `https://example-project.supabase.co/storage/v1/object/public/profile-photos/${name}` } }),
         remove: async (names: string[]) => { names.forEach((n) => bucket.delete(n)); return { error: null }; },
       }),
     },
@@ -167,5 +168,34 @@ describe('TM-04-03 chat files', () => {
     const { fileUrl } = (await send(sender)).body;
     await Message.create({ senderId: String(attacker._id), receiverId: String(attacker._id), fileUrl });
     await request(app).get(fileUrl).set('Authorization', bearer(attacker)).expect(404);
+  });
+});
+
+describe('profile photos in Supabase', () => {
+  const change = (user: any, type = 'image/png') =>
+    request(app).put('/profile').set('x-user-id', String(user._id)).attach('photo', Buffer.from('img'), { filename: 'me.png', contentType: type });
+
+  it('stores the photo, and removes it with the account', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const doctor = await createDoctor();
+    const res = await change(doctor).expect(200);
+    expect(res.body.user.photoUrl).toContain(`/profile-photos/${doctor._id}/`);
+    expect(bucket.size).toBe(1);
+    await request(app).delete('/profile').set('x-user-id', String(doctor._id)).send({}).expect(200);
+    expect(bucket.size).toBe(0);
+  });
+
+  it('rejects SVG, which can carry scripts', async () => {
+    await change(await createDoctor(), 'image/svg+xml').expect(400);
+    expect(bucket.size).toBe(0);
+  });
+
+  it("cannot delete another user's photo through a forged photoUrl", async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const [victim, attacker] = [await createDoctor(), await createDoctor()];
+    const { photoUrl } = (await change(victim).expect(200)).body.user;
+    await request(app).put('/profile').set('x-user-id', String(attacker._id)).field('photoUrl', photoUrl).expect(200);
+    await request(app).delete('/profile').set('x-user-id', String(attacker._id)).send({}).expect(200);
+    expect(bucket.size).toBe(1);
   });
 });

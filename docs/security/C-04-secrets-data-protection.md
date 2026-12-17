@@ -34,10 +34,10 @@ The old values are in the public Git history, so deleting them from the code is 
 |---|---|---|---|
 | MongoDB Atlas user password | Atlas > Database Access > Edit user | | |
 | Supabase database password and API keys | New project, or Project Settings > Database and API Keys | | |
-| Cloudinary API secret (two different values in history) | Cloudinary > Settings > API Keys | | |
+| Cloudinary API secret (two different values in history) | No longer used. Disable the old keys in Cloudinary > Settings > API Keys | | |
 | JWT signing secret | New random value in `.env`. Everyone has to sign in again. | | |
 
-Supabase needs a bucket named `cvdata` with **Public bucket turned off**.
+All uploads to the cloud now go to Supabase. Run `npm run setup:storage` once for a new project. It creates `cvdata` (private, for CVs) and `profile-photos` (public, because other users see the photos).
 
 ## Tests
 
@@ -58,5 +58,5 @@ Run `npm test` in `Backend`. The tests use a temporary in-memory MongoDB and con
 
 ## Known limits
 
-- Chat images sent before this change are still on public Cloudinary links.
+- Chat images and profile photos uploaded before this change still use public Cloudinary links.
 - Old CV and upload files remain in the Git history of the public repository.

@@ -8,8 +8,8 @@ const valid = { ...process.env };
 
 describe('TM-04-01 secrets stay out of the code and are required at start-up', () => {
   const required = [
-    'MONGODB_URI', 'JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CLOUDINARY_CLOUD_NAME',
-    'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'EMAIL_USER', 'EMAIL_PASS',
+    'MONGODB_URI', 'JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY',
+    'EMAIL_USER', 'EMAIL_PASS',
   ];
 
   it.each(required)('refuses to start when %s is missing', (name) => {
