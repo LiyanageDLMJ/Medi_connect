@@ -77,8 +77,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
 
     res.status(500).json({
       success: false,
-      message: 'Failed to upload profile photo',
-      error: error instanceof Error ? error.message : 'Unknown error'
+      message: 'Failed to upload profile photo'
     });
   }
 };
@@ -142,8 +141,7 @@ export const deleteProfilePhoto = async (req: Request, res: Response) => {
     console.error('Profile photo deletion error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to delete profile photo',
-      error: error instanceof Error ? error.message : 'Unknown error'
+      message: 'Failed to delete profile photo'
     });
   }
 };
@@ -178,8 +176,7 @@ export const getProfilePhoto = async (req: Request, res: Response) => {
     console.error('Get profile photo error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to get profile photo',
-      error: error instanceof Error ? error.message : 'Unknown error'
+      message: 'Failed to get profile photo'
     });
   }
 }; 

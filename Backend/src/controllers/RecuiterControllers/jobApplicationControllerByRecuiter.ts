@@ -21,9 +21,9 @@ export const getApplications = async (req: Request, res: Response) => {
 
     res.status(200).json(applications);
   } catch (error: any) {
+    console.error("Failed to fetch applications:", error);
     res.status(500).json({ 
-      message: "Failed to fetch applications", 
-      error: error.message 
+      message: "Failed to fetch applications"
     });
   }
 };
@@ -55,8 +55,7 @@ export const markAsViewed = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error marking as viewed:', error);
     res.status(500).json({ 
-      message: "Failed to mark application as viewed", 
-      error: error.message 
+      message: "Failed to mark application as viewed"
     });
   }
 };
@@ -90,8 +89,7 @@ export const updateStatus = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error updating status:', error);
     res.status(500).json({ 
-      message: "Failed to update application status", 
-      error: error.message 
+      message: "Failed to update application status"
     });
   }
 };

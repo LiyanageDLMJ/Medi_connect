@@ -63,8 +63,7 @@ router.delete('/:id', async (req, res) => {
     res.json({ message: 'Message deleted successfully' });
   } catch (err) {
     console.error('Delete message error:', err);
-    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ message: 'Server error', error: errorMessage });
+    res.status(500).json({ message: 'Server error' });
   }
 });
 

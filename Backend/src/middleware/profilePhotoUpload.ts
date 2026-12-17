@@ -1,6 +1,7 @@
 import multer from "multer";
 import fs from "fs";
 import path from "path";
+import { HttpError } from "../utils/httpError";
 
 // Create uploads directory if it doesn't exist
 const uploadDir = './uploads/profile';
@@ -26,7 +27,7 @@ const profilePhotoUpload = multer({
     if (file.mimetype.startsWith('image/') || file.mimetype === 'image/webp') {
       cb(null, true);
     } else {
-      cb(new Error("Only image files are allowed") as any);
+      cb(new HttpError(400, "Only image files are allowed"));
     }
   },
   limits: { 

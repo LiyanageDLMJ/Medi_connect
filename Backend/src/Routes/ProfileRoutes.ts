@@ -5,6 +5,8 @@ import path from 'path';
 import fs from 'fs';
 import cloudinary from '../Config/cloudinaryConfig';
 import User from '../models/UserModel';
+import { HttpError } from '../utils/httpError';
+import { SENSITIVE_FIELDS, toPublicProfile } from '../utils/sensitiveFields';
 
 const router = express.Router();
 
@@ -41,7 +43,7 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files are allowed") as any);
+      cb(new HttpError(400, "Only image files are allowed"));
     }
   },
   limits: { 
@@ -80,7 +82,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
       (user as any).school = (user as any).currentInstitute;
     }
     
-    res.json(user);
+    res.json(toPublicProfile(user));
   } catch (err) {
     console.error('Get user profile error:', err);
     res.status(500).json({ message: 'Server error' });
@@ -94,12 +96,10 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
     if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
     
     const updateData: any = { ...req.body };
+    // Password and reset data change only through the password reset flow
+    SENSITIVE_FIELDS.forEach((field) => delete updateData[field]);
     console.log('Profile update request for user', userId, 'with data:', updateData); // DEBUG LOG
     console.log('Contact number in request:', updateData.contactNumber); // DEBUG LOG for contact number
-    // Fix: Convert 'resetPasswordExpires' string 'null' to actual null
-    if (updateData.resetPasswordExpires === 'null') {
-      updateData.resetPasswordExpires = null;
-    }
     
     // Handle photo upload to Cloudinary
     if (req.file) {
@@ -132,8 +132,7 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
         }
         
         return res.status(500).json({ 
-          message: 'Failed to upload photo to Cloudinary',
-          error: cloudinaryError instanceof Error ? cloudinaryError.message : 'Unknown error'
+          message: 'Failed to upload photo to Cloudinary'
         });
       }
     }
@@ -181,8 +180,7 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
     }
     
     res.status(500).json({ 
-      message: 'Server error',
-      error: err instanceof Error ? err.message : 'Unknown error'
+      message: 'Server error'
     });
   }
 });
@@ -222,8 +220,7 @@ router.delete('/', mockAuth, async (req: AuthRequest, res: Response) => {
   } catch (err) {
     console.error('Account deletion error:', err);
     res.status(500).json({ 
-      message: 'Server error',
-      error: err instanceof Error ? err.message : 'Unknown error'
+      message: 'Server error'
     });
   }
 });

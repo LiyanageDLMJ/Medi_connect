@@ -14,7 +14,7 @@ router.get('/', async (req, res) => {
     if (search) {
       criteria.name = { $regex: search as string, $options: 'i' };
     }
-    const users = await User.find(criteria, { _id: 1, name: 1, userType: 1, email: 1, companyName: 1, photoUrl: 1 }).lean();
+    const users = await User.find(criteria, { _id: 1, name: 1, userType: 1, companyName: 1, photoUrl: 1 }).lean();
     res.json(users);
   } catch (err) {
     console.error('User list error', err);
