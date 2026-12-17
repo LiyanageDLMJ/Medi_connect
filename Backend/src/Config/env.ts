@@ -10,8 +10,6 @@ const REQUIRED = [
   'JWT_SECRET',
   'SUPABASE_URL',
   'SUPABASE_SECRET_KEY',
-  'EMAIL_USER',
-  'EMAIL_PASS',
 ] as const;
 
 const MIN_JWT_SECRET_LENGTH = 32;
@@ -25,7 +23,7 @@ export interface AppConfig {
   mongoUri: string;
   jwtSecret: string;
   supabase: { url: string; secretKey: string };
-  email: { user: string; pass: string };
+  email?: { user: string; pass: string }; // optional: password reset is off without it
 }
 
 // Messages name the setting only. They must never include its value.
@@ -48,6 +46,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   if (read('SUPABASE_SECRET_KEY').startsWith('sb_publishable_')) {
     throw new ConfigError('SUPABASE_SECRET_KEY holds a publishable key. Use the secret key (sb_secret_...).');
+  }
+
+  const emailUser = read('EMAIL_USER');
+  const emailPass = read('EMAIL_PASS');
+  if (Boolean(emailUser) !== Boolean(emailPass)) {
+    throw new ConfigError('EMAIL_USER and EMAIL_PASS must be set together.');
   }
 
   const isProduction = read('NODE_ENV') === 'production';
@@ -75,7 +79,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       url: read('SUPABASE_URL').replace(/\/+$/, ''),
       secretKey: read('SUPABASE_SECRET_KEY'),
     },
-    email: { user: read('EMAIL_USER'), pass: read('EMAIL_PASS') },
+    email: emailUser ? { user: emailUser, pass: emailPass } : undefined,
   };
 }
 

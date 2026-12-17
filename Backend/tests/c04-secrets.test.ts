@@ -9,7 +9,6 @@ const valid = { ...process.env };
 describe('TM-04-01 secrets stay out of the code and are required at start-up', () => {
   const required = [
     'MONGODB_URI', 'JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY',
-    'EMAIL_USER', 'EMAIL_PASS',
   ];
 
   it.each(required)('refuses to start when %s is missing', (name) => {
@@ -26,6 +25,11 @@ describe('TM-04-01 secrets stay out of the code and are required at start-up', (
     }
   });
 
+  it('starts without email, but not with half of the email settings', () => {
+    expect(loadConfig({ ...valid, EMAIL_USER: '', EMAIL_PASS: '' }).email).toBeUndefined();
+    expect(() => loadConfig({ ...valid, EMAIL_USER: 'a@example.com', EMAIL_PASS: '' })).toThrow('EMAIL_PASS');
+  });
+
   it('refuses a publishable Supabase key', () => {
     expect(() => loadConfig({ ...valid, SUPABASE_SECRET_KEY: 'sb_publishable_example' })).toThrow('Use the secret key');
   });
@@ -38,7 +42,7 @@ describe('TM-04-01 secrets stay out of the code and are required at start-up', (
   it('stops the real server process and names the setting but shows no values (TM-04-08)', () => {
     const result = spawnSync(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/index.ts'], {
       cwd: path.resolve(__dirname, '..'),
-      env: { ...valid, JWT_SECRET: '', EMAIL_PASS: 'value-that-must-not-print' },
+      env: { ...valid, JWT_SECRET: '', SUPABASE_SECRET_KEY: 'value-that-must-not-print' },
       encoding: 'utf8',
     });
     const output = result.stdout + result.stderr;

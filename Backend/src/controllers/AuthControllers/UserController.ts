@@ -198,6 +198,9 @@ export const forgotPassword = async (req: Request, res: Response) => {
   try {
     const { email } = req.body;
     if (!email) return res.status(400).json({ message: 'Email is required' });
+    // Checked before the account lookup, so the reply is the same for every address
+    const mailAccount = getConfig().email;
+    if (!mailAccount) return res.status(503).json({ message: 'Password reset is not available right now.' });
     const user = await User.findOne({ email: email.toLowerCase().trim() });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
@@ -216,14 +219,14 @@ export const forgotPassword = async (req: Request, res: Response) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: getConfig().email.user,
-        pass: getConfig().email.pass,
+        user: mailAccount.user,
+        pass: mailAccount.pass,
       },
     });
 
     // Send email
     await transporter.sendMail({
-      from: getConfig().email.user,
+      from: mailAccount.user,
       to: user.email,
       subject: 'Password Reset Request',
       html: `<p>You requested a password reset. Click the link below to reset your password:</p><p><a href="${resetLink}">${resetLink}</a></p><p>If you did not request this, please ignore this email.</p>`,

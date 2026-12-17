@@ -80,6 +80,15 @@ describe('TM-04-02 replies contain no password, reset or unneeded personal data'
   });
 });
 
+describe('password reset without email settings', () => {
+  it('gives the same reply for known and unknown accounts', async () => {
+    const doctor = await createDoctor();
+    const known = await request(app).post('/auth/forgot-password').send({ email: doctor.email }).expect(503);
+    const unknown = await request(app).post('/auth/forgot-password').send({ email: 'nobody@example.com' }).expect(503);
+    expect(known.body).toEqual(unknown.body);
+  });
+});
+
 describe('TM-04-04 headers, TLS and generic errors', () => {
   it('sends the security headers and hides the framework', async () => {
     const { headers } = await request(app).get('/api').expect(200);

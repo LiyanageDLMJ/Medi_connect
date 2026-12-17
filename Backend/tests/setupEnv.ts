@@ -5,6 +5,6 @@ Object.assign(process.env, {
   JWT_SECRET: 'test-only-signing-secret-test-only-signing-secret',
   SUPABASE_URL: 'https://example-project.supabase.co',
   SUPABASE_SECRET_KEY: 'test-only',
-  EMAIL_USER: 'test@example.com',
-  EMAIL_PASS: 'test-only',
+  EMAIL_USER: '', // email is optional and stays off in tests
+  EMAIL_PASS: '',
 });

@@ -11,6 +11,8 @@
 1. In `Backend`, copy `.env.example` to `.env` and fill in every required value.
 2. Run `npm install`, then `npm start`.
 
+Email is optional. Without `EMAIL_USER` and `EMAIL_PASS` the server runs, but "forgot password" is switched off.
+
 The server stops at start-up if a required setting is missing. The message names the setting and never prints its value.
 
 Share `.env` values privately between members. Never commit them or paste them into an issue or pull request.
