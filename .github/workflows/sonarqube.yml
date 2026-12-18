@@ -1,0 +1,16 @@
+name: SonarQube SAST
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  sonarqube:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0          # full history, so Sonar can tell new code from old
+      - uses: SonarSource/sonarqube-scan-action@v8   # use the version SonarQube Cloud's setup page shows
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
