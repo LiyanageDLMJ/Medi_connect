@@ -1,16 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
-import dotenv from "dotenv";
+import { getConfig } from "../Config/env";
 
-dotenv.config();                     // load .env for Node
+// The secret key stays on the server. The browser never talks to
+// Supabase directly, so the cvdata bucket can be private.
+const { url, secretKey } = getConfig().supabase;
 
-const supabaseUrl  = "https://meebbkyglwiuqdowfhdn.supabase.co";
-const supabaseKey  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1lZWJia3lnbHdpdXFkb3dmaGRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzMzIxOTksImV4cCI6MjA2ODkwODE5OX0._ysLiTv7fM_SBySQud_y5ZjUziJTaBGa8bxIObm-eIQ";
-
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error("Missing Supabase env vars. Check .env");
-}
-
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = createClient(url, secretKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 // Helper function to extract file path from Supabase URL
 export const extractFilePathFromUrl = (url: string): string | null => {

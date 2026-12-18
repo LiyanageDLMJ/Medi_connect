@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Sidebar from "../components/NavBar/Sidebar";
+import { applicationCvPath, downloadPrivateFile } from '../../../api/files';
 import { FaDownload, FaSearch, FaEdit, FaEye } from 'react-icons/fa';
 
 interface Application {
@@ -141,15 +142,8 @@ const ViewCandidates = () => {
       return;
     }
 
-    const cvUrl = `http://localhost:3000/${application.cv}`;
-    
-    // Try to open the CV in a new tab
-    const newWindow = window.open(cvUrl, '_blank');
-    
-    if (!newWindow) {
-      // If popup is blocked, show an alert with the URL
-      alert(`CV URL: ${cvUrl}\n\nIf the CV doesn't open automatically, please copy and paste this URL into your browser.`);
-    }
+    downloadPrivateFile(applicationCvPath(application._id), `${application.name}_CV.pdf`)
+      .catch((err) => alert(err.message));
   };
 
   const handleUpdateStatus = async () => {

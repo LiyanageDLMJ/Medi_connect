@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './MessageBox.css';
+import ChatAttachment from './ChatAttachment';
 
 type Message = {
   id: string;
@@ -119,15 +120,7 @@ const MessageThread: React.FC<Props> = ({ messages, users, currentUserId, onDele
         >
           <div className="message-content">
             {msg.content && <span>{msg.content}</span>}
-            {msg.fileUrl && (
-              msg.fileType?.startsWith('image/') ? (
-                <img src={msg.fileUrl} alt="attachment" style={{ maxWidth: '180px', borderRadius: 8 }} />
-              ) : (
-                <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#3b82f6' }}>
-                  📄 View Document
-                </a>
-              )
-            )}
+            {msg.fileUrl && <ChatAttachment fileUrl={msg.fileUrl} fileType={msg.fileType} />}
             {/* Show delete button only if this message is selected and sent by current user */}
             {msg.senderId === currentUserId && onDeleteMessage && selectedMsgId === msg.id && (
               <button

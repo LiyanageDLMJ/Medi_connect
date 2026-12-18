@@ -8,6 +8,7 @@ import Recruiter from '../../models/RecruiterModel'; // Recruiter model
 import MedicalStudent from '../../models/MedicalStudentModel'; // Medical Student model
 import crypto from 'crypto';
 import { Document } from 'mongoose';
+import { getConfig } from '../../Config/env';
 const userModels: { [key: string]: any } = {
   Doctor: Doctor,
   MedicalStudent: MedicalStudent,
@@ -122,7 +123,7 @@ export const register = async (req: Request, res: Response) => {
       await newUser.save();
     } catch (err) {
       if (err && typeof err === 'object' && 'name' in err && err.name === 'ValidationError') {
-        return res.status(400).json({ message: 'Validation error', error: (err as Error).message });
+        return res.status(400).json({ message: 'Some details are not valid. Please check the form.' });
       }
       throw err;
     }
@@ -141,7 +142,7 @@ export const register = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Registration error:', error);
     if (error instanceof Error && error.name === 'ValidationError') {
-      return res.status(400).json({ message: 'Validation error', error: error.message });
+      return res.status(400).json({ message: 'Some details are not valid. Please check the form.' });
     }
     res.status(500).json({ message: 'An error occurred during registration' });
   }
@@ -159,7 +160,7 @@ export const login = async (req: Request, res: Response) => {
     }
 
     // Check if the user exists
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+password');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -173,7 +174,7 @@ export const login = async (req: Request, res: Response) => {
     // Generate a JWT token
     const token = jwt.sign(
       { id: user._id, email: user.email, userType: user.userType },
-      process.env.JWT_SECRET || 'your_jwt_secret', // Replace with a secure secret in production
+      getConfig().jwtSecret,
       { expiresIn: '1h' }
     );
 
@@ -197,6 +198,9 @@ export const forgotPassword = async (req: Request, res: Response) => {
   try {
     const { email } = req.body;
     if (!email) return res.status(400).json({ message: 'Email is required' });
+    // Checked before the account lookup, so the reply is the same for every address
+    const mailAccount = getConfig().email;
+    if (!mailAccount) return res.status(503).json({ message: 'Password reset is not available right now.' });
     const user = await User.findOne({ email: email.toLowerCase().trim() });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
@@ -208,21 +212,21 @@ export const forgotPassword = async (req: Request, res: Response) => {
     await user.save();
 
     // Create reset link
-    const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
+    const resetLink = `${getConfig().frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
 
     // Setup nodemailer transporter (Gmail SMTP for demo)
     const nodemailer = require('nodemailer');
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        user: mailAccount.user,
+        pass: mailAccount.pass,
       },
     });
 
     // Send email
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: mailAccount.user,
       to: user.email,
       subject: 'Password Reset Request',
       html: `<p>You requested a password reset. Click the link below to reset your password:</p><p><a href="${resetLink}">${resetLink}</a></p><p>If you did not request this, please ignore this email.</p>`,
@@ -231,7 +235,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
     res.json({ message: 'Password reset link sent to your email.' });
   } catch (err) {
     console.error('Forgot password error:', err);
-    res.status(500).json({ message: 'Failed to send reset link', error: err instanceof Error ? err.message : 'Unknown error' });
+    res.status(500).json({ message: 'Failed to send reset link' });
   }
 };
 
@@ -240,7 +244,8 @@ export const resetPassword = async (req: Request, res: Response) => {
   try {
     const { email, token, newPassword } = req.body;
     if (!email || !token || !newPassword) return res.status(400).json({ message: 'Missing required fields' });
-    const user = await User.findOne({ email: email.toLowerCase().trim(), resetPasswordToken: token });
+    const user = await User.findOne({ email: email.toLowerCase().trim(), resetPasswordToken: token })
+      .select('+resetPasswordToken +resetPasswordExpires');
     if (!user) return res.status(400).json({ message: 'Invalid or expired reset token' });
     if (!(user as any).resetPasswordExpires || (user as any).resetPasswordExpires < Date.now()) {
       return res.status(400).json({ message: 'Reset token has expired' });
@@ -254,6 +259,6 @@ export const resetPassword = async (req: Request, res: Response) => {
     res.json({ message: 'Password has been reset successfully.' });
   } catch (err) {
     console.error('Reset password error:', err);
-    res.status(500).json({ message: 'Failed to reset password', error: err instanceof Error ? err.message : 'Unknown error' });
+    res.status(500).json({ message: 'Failed to reset password' });
   }
 };

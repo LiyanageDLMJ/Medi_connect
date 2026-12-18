@@ -11,7 +11,6 @@ import {
   FaMapMarkerAlt,
   FaAward,
   FaDownload,
-  FaEye,
   FaFileAlt,
   FaCheck,
   FaLinkedin,
@@ -19,6 +18,7 @@ import {
 import Sidebar from "../components/NavBar/Sidebar";
 import { useFormContext } from "../../../context/FormContext";
 import axios from "axios";
+import { applicationCvPath, downloadPrivateFile } from "../../../api/files";
 
 // Styled Components
 const Container = styled.div`
@@ -373,69 +373,11 @@ function truncateFileName(name: string, maxLength: number = 25) {
   return name.slice(0, 10) + "..." + name.slice(-8);
 }
 
-// ---------------------------
-// PDF helpers for Supabase ---------------
-// ---------------------------
-
-/**
- * Opens the candidate PDF (stored in Supabase) in a new tab for quick preview.
- */
-// For preview we can just open the original raw URL – most browsers will render the PDF viewer.
-const toPreviewUrl = (rawUrl: string): string => rawUrl;
-// Return a direct download URL for Supabase file; append download parameter so browser saves it.
-const toDownloadUrl = (url: string): string => {
-  if (!url) return url;
-  // If URL already has query params, append with & otherwise ?
-  return url.includes("?") ? `${url}&download=1` : `${url}?download=1`;
-};
-
-const handlePreviewPDF = (candidate: any) => {
-  const baseUrl: string | undefined = candidate.resumeRawUrl;
-
-  if (!baseUrl) {
-    console.error("No PDF URL found for preview");
-    alert("PDF not available for preview");
-    return;
-  }
-
-  const previewUrl = toPreviewUrl(baseUrl);
-  window.open(previewUrl, "_blank", "noopener,noreferrer");
-};
-
-/**
- * Downloads the candidate PDF using fetch + blob to avoid CORS/download issues.
- */
-const handleDownloadPDF = async (candidate: any) => {
-  const baseUrl: string | undefined = candidate.resumeRawUrl;
-
-  if (!baseUrl) {
-    console.error("No PDF URL found for download");
-    alert("PDF not available for download");
-    return;
-  }
-
-  const downloadUrl = toDownloadUrl(baseUrl);
-  const fileName =
-    candidate.cvFile?.name || `${candidate.name || "candidate"}_CV.pdf`;
-
-  try {
-    const res = await fetch(downloadUrl);
-    if (!res.ok) throw new Error(`Failed to fetch PDF: ${res.status}`);
-    const blob = await res.blob();
-    const href = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(href);
-  } catch (err) {
-    console.error("PDF download error", err);
-    alert("Failed to download PDF. Please try again later.");
-  }
-};
+// CVs are private files. They can only be downloaded, with the recruiter's token.
+const handleDownloadPDF = (candidate: any) =>
+  downloadPrivateFile(applicationCvPath(candidate.id), `${candidate.name || "candidate"}_CV.pdf`).catch((err) =>
+    alert(err.message)
+  );
 
 export default function CVComparison() {
   const [isLoading, setIsLoading] = useState(true);
@@ -781,22 +723,6 @@ export default function CVComparison() {
                                 </p> */}
                                 </div>
                                 <FlexContainer gap="0.25rem">
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handlePreviewPDF(candidate);
-                                    }}
-                                    style={{
-                                      padding: "0.25rem",
-                                      width: "2rem",
-                                      height: "2rem",
-                                    }}
-                                    title="Preview PDF"
-                                  >
-                                    <FaEye size={12} />
-                                  </Button>
                                   <Button
                                     size="sm"
                                     variant="ghost"
@@ -1161,15 +1087,6 @@ export default function CVComparison() {
                                     </p>
                                   </div>
                                   <FlexContainer gap="0.5rem">
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => handlePreviewPDF(candidate)}
-                                      title="Preview PDF"
-                                    >
-                                      <FaEye size={12} />
-                                      View
-                                    </Button>
                                     <Button
                                       size="sm"
                                       onClick={() => handleDownloadPDF(candidate)}

@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Password is required'],
     minlength: [6, 'Password must be at least 6 characters long'],
+    select: false, // C-04: queries must ask for this field by name
   },
   userType: {
     type: String,
@@ -67,10 +68,12 @@ const userSchema = new mongoose.Schema({
   resetPasswordToken: {
     type: String,
     default: '',
+    select: false,
   },
   resetPasswordExpires: {
     type: Date,
     default: null,
+    select: false,
   },
 }, { 
   timestamps: true,
