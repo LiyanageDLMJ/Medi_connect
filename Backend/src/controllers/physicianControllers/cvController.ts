@@ -31,7 +31,8 @@ exports.viewDoctorsCv = async (req: Request, res: Response) => {
 exports.getDoctorCv = async (req: Request, res: Response) => {
     try {
         const { yourName } = req.query;
-        if (!yourName) {
+
+        if (typeof yourName !== 'string' || !yourName) {
             return res.status(400).json({ message: 'Name query is required' });
         }
 

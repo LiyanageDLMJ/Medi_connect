@@ -1,3 +1,4 @@
+import os from 'os';
 import jwt from 'jsonwebtoken';
 import mongoose, { Types } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -12,7 +13,8 @@ let server: MongoMemoryServer;
 // A real MongoDB that lives in memory and is thrown away after the tests
 export const startDatabase = async () => {
   server = await MongoMemoryServer.create();
-  await mongoose.connect(server.getUri());
+  // The MongoDB driver loads 'os' with a dynamic import, which Jest blocks, so it is passed in here
+  await mongoose.connect(server.getUri(), { runtimeAdapters: { os } });
 };
 export const clearDatabase = () => mongoose.connection.dropDatabase();
 export const stopDatabase = async () => {

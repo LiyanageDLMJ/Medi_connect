@@ -46,7 +46,7 @@ export const updateJob = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const updatedJob = await JobPost.findOneAndUpdate(
-      { jobId: parseInt(id) }, // Find by jobId instead of _id
+      { jobId: id }, // Find by jobId instead of _id
       req.body,
       { new: true }
     );
