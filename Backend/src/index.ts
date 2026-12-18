@@ -24,8 +24,6 @@ import recruiterCandidateRoutes from "./Routes/RecuiterRoutes/CandidateRoutes";
 import medicalCvRoutes from "./Routes/MedicalStudentRoutes/medicalCvRoutes";
 connectDB();
 
-connectDB(); 
-
 const app = express();
 const PORT = process.env.PORT || 3000;
 
