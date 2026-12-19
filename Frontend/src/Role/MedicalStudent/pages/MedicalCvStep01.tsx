@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import { Menu, Search, Bell, ChevronDown } from "lucide-react";
 import { useFormContext } from "../../../context/FormContext"; // adjust path as needed
+import { authHeaders } from "../../../api/files";
 
 const MedicalCvStep1: React.FC = () => {
   const navigate = useNavigate();
@@ -19,7 +20,7 @@ const MedicalCvStep1: React.FC = () => {
     const userId = localStorage.getItem("userId");
     if (!userId) return;
 
-    fetch(`http://localhost:3000/profile/${userId}`)
+    fetch('http://localhost:3000/profile', { headers: { ...authHeaders(), 'x-user-id': userId } })
       .then(res => res.json())
       .then(data => {
         setFormData(prev => ({

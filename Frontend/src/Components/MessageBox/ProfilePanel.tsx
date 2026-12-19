@@ -9,7 +9,7 @@ interface UserProfile {
   age?: number;
   bio?: string;
   photoUrl?: string;
-  email: string;
+  email?: string;
   userType: string;
   location?: string;
   specialty?: string;
@@ -133,13 +133,15 @@ const ProfilePanel: React.FC<Props> = ({ user, onClose }) => {
       </div>
 
       <div className="profile-details">
-        <div className="detail-item">
-          <FaEnvelope className="detail-icon" />
-          <div className="detail-content">
-            <span className="detail-label">EMAIL</span>
-            <span className="detail-value">{profile?.email || user.email}</span>
+        {profile?.email && (
+          <div className="detail-item">
+            <FaEnvelope className="detail-icon" />
+            <div className="detail-content">
+              <span className="detail-label">EMAIL</span>
+              <span className="detail-value">{profile.email}</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {profile?.location && (
           <div className="detail-item">

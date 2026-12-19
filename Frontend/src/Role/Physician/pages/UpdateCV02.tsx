@@ -15,6 +15,7 @@ import Sidebar from "../components/NavBar/Sidebar";
 import { useNavigate } from "react-router-dom";
 
 import { useFormContext } from "../../../context/FormContext";
+import { authHeaders } from "../../../api/files";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -40,7 +41,9 @@ export default function UpdateCV02() {
         const API_BASE = window.location.origin.includes("localhost")
           ? "http://localhost:3000"
           : window.location.origin;
-        const res = await fetch(`${API_BASE}/profile/${userId}`);
+        const res = await fetch(`${API_BASE}/profile`, {
+          headers: { ...authHeaders(), "x-user-id": userId },
+        });
         if (!res.ok) throw new Error("Failed to fetch user profile");
         const data = await res.json();
 

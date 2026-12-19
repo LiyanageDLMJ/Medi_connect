@@ -15,7 +15,8 @@ export const viewJobs = async (req: Request, res: Response) => {
     const jobs = await JobPost.find({ recruiterId });
     res.status(200).json(jobs);
   } catch (error: any) {
-    res.status(500).json({ message: "Failed to fetch jobs", error: error.message });
+    console.error("Failed to fetch jobs:", error);
+    res.status(500).json({ message: "Failed to fetch jobs" });
   }
 };
 
@@ -35,7 +36,8 @@ export const addJob = async (req: Request, res: Response) => {
     await newJob.save();
     res.status(201).json({ message: "Job posted successfully", job: newJob, });
   } catch (error: any) {
-    res.status(500).json({ message: "Failed to post job", error: error.message });
+    console.error("Failed to post job:", error);
+    res.status(500).json({ message: "Failed to post job" });
   }
 };
 
@@ -55,7 +57,8 @@ export const updateJob = async (req: Request, res: Response) => {
     
     res.status(200).json({ message: "Job updated successfully", job: updatedJob });
   } catch (error: any) {
-    res.status(500).json({ message: "Failed to update job", error: error.message });
+    console.error("Failed to update job:", error);
+    res.status(500).json({ message: "Failed to update job" });
   }
 };
 
@@ -71,7 +74,8 @@ export const deleteJob = async (req: Request, res: Response) => {
 
     res.status(200).json({ message: "Job deleted successfully" });
   } catch (error: any) {
-    res.status(500).json({ message: "Failed to delete job", error: error.message });
+    console.error("Failed to delete job:", error);
+    res.status(500).json({ message: "Failed to delete job" });
   }
 };
 
@@ -91,7 +95,7 @@ export const getJobById = async (req: Request, res: Response) => {
     res.status(200).json(job);
   } catch (error: any) {
     console.error("Error fetching job by ID:", error.message);
-    res.status(500).json({ message: "Failed to fetch job details", error: error.message });
+    res.status(500).json({ message: "Failed to fetch job details" });
   }
 };
 
@@ -101,7 +105,8 @@ export const viewAllJobs = async (req: Request, res: Response) => {
     const jobs = await JobPost.find();
     res.status(200).json(jobs);
   } catch (error: any) {
-    res.status(500).json({ message: "Failed to fetch all jobs", error: error.message });
+    console.error("Failed to fetch all jobs:", error);
+    res.status(500).json({ message: "Failed to fetch all jobs" });
   }
 };
 
