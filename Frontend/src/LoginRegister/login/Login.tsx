@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { InputGroup, Label, Input } from '../components/StyledFormComponents';
 import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
+import { API_BASE } from '../../api/http';
+import { saveSession } from '../../auth/session';
 
 type UserType = 'Doctor' | 'MedicalStudent' | 'Recruiter' | 'EducationalInstitute';
 
@@ -20,7 +22,6 @@ const LoginPage = () => {
     setMessage(null);
 
     try {
-      const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -33,10 +34,7 @@ const LoginPage = () => {
         throw new Error(data.message || 'Login failed');
       }
 
-      // Store token if needed
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('userType', data.user.userType);
-      localStorage.setItem('userId', data.user.id);
+      saveSession(data);
       setMessage('Login successful! Redirecting...');
       toast.success('Login successful!'); // Show success toast
 

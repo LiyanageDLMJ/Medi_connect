@@ -60,7 +60,7 @@ describe('TM-04-03 job application CVs', () => {
 
   it('the old public link no longer works', async () => {
     const { name, applicant } = await setup();
-    await request(app).get(`/uploads/${name}`).expect(404);
+    await request(app).get(`/uploads/${name}`).expect(401);
     await request(app).get(`/uploads/${name}`).set('Authorization', bearer(applicant)).expect(404);
   });
 
@@ -132,7 +132,7 @@ describe('TM-04-03 saved CVs in cloud storage', () => {
     const [victim, attacker] = [await createDoctor(), await createDoctor()];
     const forged = await doctorCv(attacker._id, await uploadCv(victim));
     await request(app).get(`/files/cv/${attacker._id}`).set('Authorization', bearer(attacker)).expect(404);
-    await request(app).delete(`/CvdoctorUpdate/deleteCv/${forged._id}`).expect(200);
+    await request(app).delete(`/CvdoctorUpdate/deleteCv/${forged._id}`).set('Authorization', bearer(attacker)).expect(200);
     expect(bucket.size).toBe(1);
   });
 });
@@ -160,7 +160,7 @@ describe('TM-04-03 chat files', () => {
     await get(receiver).expect(200);
     await get(stranger).expect(404);
     await request(app).get(fileUrl).expect(401);
-    await request(app).get(`/uploads/chat/${path.basename(fileUrl)}`).expect(404);
+    await request(app).get(`/uploads/chat/${path.basename(fileUrl)}`).expect(401);
   });
 
   it("linking someone else's file in your own message gives no access", async () => {
@@ -173,7 +173,7 @@ describe('TM-04-03 chat files', () => {
 
 describe('profile photos in Supabase', () => {
   const change = (user: any, type = 'image/png') =>
-    request(app).put('/profile').set('x-user-id', String(user._id)).attach('photo', Buffer.from('img'), { filename: 'me.png', contentType: type });
+    request(app).put('/profile').set('Authorization', bearer(user)).attach('photo', Buffer.from('img'), { filename: 'me.png', contentType: type });
 
   it('stores the photo, and removes it with the account', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -181,7 +181,7 @@ describe('profile photos in Supabase', () => {
     const res = await change(doctor).expect(200);
     expect(res.body.user.photoUrl).toContain(`/profile-photos/${doctor._id}/`);
     expect(bucket.size).toBe(1);
-    await request(app).delete('/profile').set('x-user-id', String(doctor._id)).send({}).expect(200);
+    await request(app).delete('/profile').set('Authorization', bearer(doctor)).send({}).expect(200);
     expect(bucket.size).toBe(0);
   });
 
@@ -194,8 +194,8 @@ describe('profile photos in Supabase', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     const [victim, attacker] = [await createDoctor(), await createDoctor()];
     const { photoUrl } = (await change(victim).expect(200)).body.user;
-    await request(app).put('/profile').set('x-user-id', String(attacker._id)).field('photoUrl', photoUrl).expect(200);
-    await request(app).delete('/profile').set('x-user-id', String(attacker._id)).send({}).expect(200);
+    await request(app).put('/profile').set('Authorization', bearer(attacker)).field('photoUrl', photoUrl).expect(200);
+    await request(app).delete('/profile').set('Authorization', bearer(attacker)).send({}).expect(200);
     expect(bucket.size).toBe(1);
   });
 });

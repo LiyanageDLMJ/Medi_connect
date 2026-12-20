@@ -50,7 +50,6 @@ export default function JobApplicationForm() {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {
@@ -198,7 +197,6 @@ export default function JobApplicationForm() {
       submissionData.append("cv", formData.cv);
     }
     submissionData.append("jobId", jobId); // Now jobId is guaranteed to exist
-    submissionData.append("userId", localStorage.getItem("userId") || "");
 
     // Add debugging logs
     console.log("Submitting application with:");

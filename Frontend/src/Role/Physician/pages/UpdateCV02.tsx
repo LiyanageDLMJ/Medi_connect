@@ -42,7 +42,7 @@ export default function UpdateCV02() {
           ? "http://localhost:3000"
           : window.location.origin;
         const res = await fetch(`${API_BASE}/profile`, {
-          headers: { ...authHeaders(), "x-user-id": userId },
+          headers: authHeaders(),
         });
         if (!res.ok) throw new Error("Failed to fetch user profile");
         const data = await res.json();

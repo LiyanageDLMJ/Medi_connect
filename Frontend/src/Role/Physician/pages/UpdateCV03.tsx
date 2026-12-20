@@ -79,17 +79,12 @@ export default function UpdateCV03() {
       const resumeRawUrl = await uploadCv(resumeFile);
       setUploadProgress(100);
 
-      // Get userId from localStorage
-      const userId = localStorage.getItem("userId");
-
-      // Prepare payload with the stored CV reference and userId
       const payload = {
         ...formData,
         resumeRawUrl,
         jobTitle: formData.jobTitle,
         hospitalInstitution: formData.hospitalInstitution,
         employmentPeriod: formData.employmentPeriod,
-        userId: userId // Add userId to the payload
       };
 
       console.log("Sending payload to backend:", payload);

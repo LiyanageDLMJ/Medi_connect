@@ -1,29 +1,17 @@
 import express from 'express';
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 import User from '../models/UserModel';
 import upload from '../middleware/profilePhotoUpload';
+import { signedInUser } from '../middleware/requireAuth';
 import { deletePhoto, savePhoto } from '../services/photoStorage';
 import { SENSITIVE_FIELDS, toPublicProfile } from '../utils/sensitiveFields';
 
 const router = express.Router();
 
-// Extend Express request to include userId added by auth middleware
-interface AuthRequest extends Request {
-  userId?: string;
-}
-
-// TODO: replace with proper JWT auth middleware
-const mockAuth = (req: Request, _res: Response, next: NextFunction) => {
-  // expect header "x-user-id" for simplicity
-  (req as AuthRequest).userId = req.header('x-user-id') || undefined;
-  next();
-};
-
 // Get current user's profile
-router.get('/', mockAuth, async (req: AuthRequest, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   try {
-    const userId = (req as AuthRequest).userId;
-    if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
+    const userId = signedInUser(req).id;
     const user = await User.findById(userId).lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
     // Map currentInstitute to school for MedicalStudent
@@ -58,10 +46,9 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with photo upload)
-router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: Response) => {
+router.put('/', upload.single('photo'), async (req: Request, res: Response) => {
   try {
-    const userId = (req as AuthRequest).userId;
-    if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
+    const userId = signedInUser(req).id;
     
     const updateData: any = { ...req.body };
     // Password and reset data change only through the password reset flow
@@ -113,11 +100,10 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
 });
 
 // Delete current user's account
-router.delete('/', mockAuth, async (req: AuthRequest, res: Response) => {
+router.delete('/', async (req: Request, res: Response) => {
   try {
-    const userId = (req as AuthRequest).userId;
+    const userId = signedInUser(req).id;
     const { reason } = req.body;
-    if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
     
     const user = await User.findById(userId);
     await deletePhoto(userId, user?.photoUrl);

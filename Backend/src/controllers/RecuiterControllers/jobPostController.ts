@@ -1,16 +1,13 @@
 import { Request, Response } from "express";
 import JobPost from "../../models/Job";
+import { signedInUser } from "../../middleware/requireAuth";
 
 
 
 // View all job posts (for current recruiter)
 export const viewJobs = async (req: Request, res: Response) => {
   try {
-    // Get recruiter/hospital id from headers (as set by frontend)
-    const recruiterId = req.headers['x-user-id'];
-    if (!recruiterId) {
-      return res.status(401).json({ message: "Unauthorized: recruiter id missing" });
-    }
+    const recruiterId = signedInUser(req).id;
     // Find jobs posted by this recruiter
     const jobs = await JobPost.find({ recruiterId });
     res.status(200).json(jobs);
@@ -24,12 +21,7 @@ export const viewJobs = async (req: Request, res: Response) => {
 export const addJob = async (req: Request, res: Response) => {
   try {
     const jobData = req.body;
-    // Attach recruiterId from headers
-    const recruiterId = req.headers['x-user-id'];
-    if (!recruiterId) {
-      return res.status(401).json({ message: "Unauthorized: recruiter id missing" });
-    }
-    jobData.recruiterId = recruiterId;
+    jobData.recruiterId = signedInUser(req).id;
     // Auto-generate a jobId (you can improve this later)
     jobData.jobId = Math.floor(Math.random() * 100000);
     const newJob = new JobPost(jobData);

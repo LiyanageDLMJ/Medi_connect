@@ -1,18 +1,12 @@
-import express, { RequestHandler } from 'express';
-import { register, login, forgotPassword, resetPassword } from '../controllers/AuthControllers/UserController'; // Import the centralized controller
+import express from 'express';
+import { register, login, forgotPassword, resetPassword } from '../controllers/AuthControllers/UserController';
+import { asyncHandler } from '../utils/asyncHandler';
 
 const router = express.Router();
 
-// Route for user registration
-router.post('/register', register as RequestHandler);
-
-// Route for user login
-router.post('/login', login as RequestHandler);
-
-// Route for forgot password
-router.post('/forgot-password', forgotPassword as RequestHandler);
-
-// Route for password reset
-router.post('/reset-password', resetPassword as RequestHandler);
+router.post('/register', asyncHandler(register));
+router.post('/login', asyncHandler(login));
+router.post('/forgot-password', asyncHandler(forgotPassword));
+router.post('/reset-password', asyncHandler(resetPassword));
 
 export default router;

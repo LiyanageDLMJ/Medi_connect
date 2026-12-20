@@ -22,6 +22,12 @@ export const Input = styled.input`
   }
 `;
 
+export const Hint = styled.small`
+  color: #666;
+  font-size: 0.85rem;
+  line-height: 1.4;
+`;
+
 export const Select = styled.select`
   width: 100%;
   padding: 0.75rem;

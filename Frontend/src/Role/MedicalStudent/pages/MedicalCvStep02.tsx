@@ -86,7 +86,7 @@ const MedicalCvStep2: React.FC = () => {
       const res = await fetch(`${API_BASE}/medicalStudentCv`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: localStorage.getItem('userId'), data: finalPayload })
+        body: JSON.stringify({ data: finalPayload })
       });
 
       const json = await res.json();

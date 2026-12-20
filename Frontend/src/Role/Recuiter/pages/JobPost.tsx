@@ -205,7 +205,6 @@ export default function JobPostForm() {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {
@@ -228,10 +227,8 @@ export default function JobPostForm() {
     try {
       console.log("Submitting Job Data:", values); // Debug log
       const token = localStorage.getItem('token');
-      const userId = localStorage.getItem('userId');
       const headers: any = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (userId) headers['x-user-id'] = userId;
       const response = await axios.post("http://localhost:3000/JobPost/postJobs", values, { headers });
       setMessage("Job posted successfully!");
       console.log("Response:", response.data);

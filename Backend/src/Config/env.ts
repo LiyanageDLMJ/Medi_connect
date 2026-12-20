@@ -1,8 +1,7 @@
 import path from 'path';
+import { isIP } from 'net';
 import dotenv from 'dotenv';
 
-// C-04 / MC-TSP-04 statement 1: every secret comes from the environment, and
-// the server must not start when one is missing.
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const REQUIRED = [
@@ -24,6 +23,7 @@ export interface AppConfig {
   jwtSecret: string;
   supabase: { url: string; secretKey: string };
   email?: { user: string; pass: string }; // optional: password reset is off without it
+  dnsServers: string[];
 }
 
 // Messages name the setting only. They must never include its value.
@@ -54,6 +54,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError('EMAIL_USER and EMAIL_PASS must be set together.');
   }
 
+  const dnsServers = read('DNS_SERVERS').split(',').map((server) => server.trim()).filter(Boolean);
+  if (dnsServers.some((server) => !isIP(server))) {
+    throw new ConfigError('DNS_SERVERS must be a comma-separated list of IP addresses.');
+  }
+
   const isProduction = read('NODE_ENV') === 'production';
   const trustProxy = read('TRUST_PROXY') === 'true';
   const certFile = read('TLS_CERT_FILE');
@@ -80,6 +85,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       secretKey: read('SUPABASE_SECRET_KEY'),
     },
     email: emailUser ? { user: emailUser, pass: emailPass } : undefined,
+    dnsServers,
   };
 }
 

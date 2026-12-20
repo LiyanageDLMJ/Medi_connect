@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { deletePhoto, savePhoto } from '../../services/photoStorage';
 import User from '../../models/UserModel';
+import { signedInUser } from '../../middleware/requireAuth';
 
 export const uploadProfilePhoto = async (req: Request, res: Response) => {
   try {
@@ -11,13 +12,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
       });
     }
 
-    const userId = req.params.userId || req.body.userId;
-    if (!userId) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'User ID is required' 
-      });
-    }
+    const userId = signedInUser(req).id;
 
     // Check if user exists
     const user = await User.findById(userId);
@@ -63,13 +58,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
 
 export const deleteProfilePhoto = async (req: Request, res: Response) => {
   try {
-    const userId = req.params.userId;
-    if (!userId) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'User ID is required' 
-      });
-    }
+    const userId = signedInUser(req).id;
 
     // Check if user exists
     const user = await User.findById(userId);

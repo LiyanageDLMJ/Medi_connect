@@ -21,6 +21,7 @@ import fileRoutes from "./Routes/FileRoutes";
 import { getConfig } from "./Config/env";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { requireHttps, securityHeaders } from "./middleware/security";
+import { requireAuth } from "./middleware/requireAuth";
 import { dropSensitiveFields } from "./utils/sensitiveFields";
 
 const app = express();
@@ -31,25 +32,11 @@ app.set("json replacer", dropSensitiveFields);
 app.use(securityHeaders);
 app.use(requireHttps);
 
-// Configure CORS with specific options
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000'],
-  credentials: true,
+  origin: [getConfig().frontendUrl],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: [
-    'Content-Type', 
-    'Authorization',
-    'X-Requested-With',
-    'Accept',
-    'Origin',
-    'Access-Control-Allow-Origin',
-    'Access-Control-Allow-Headers',
-    'Access-Control-Allow-Methods',
-    'x-user-id' // <-- make sure this is present and lowercase!
-  ]
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }));
-
-app.options('*', cors());
 
 // Middleware to parse JSON
 app.use(express.json({ limit: '10mb' })); // or higher if needed
@@ -57,7 +44,16 @@ app.use(express.json({ limit: '10mb' })); // or higher if needed
 // Middleware for parsing URL-encoded data
 app.use(express.urlencoded({ extended: true, limit: '10mb' })); // or higher if needed
 
-// Routes
+app.use("/auth", LoginRegisterRoutes);
+// Degree listing images are public catalogue content, shown by the frontend on another origin
+app.use('/image', (_req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(path.join(__dirname, "../image")));
+
+// Routes below need a session token. Public routes go above.
+app.use(requireAuth);
+
 app.use("/api", router);
 app.use("/CvdoctorUpdate", CvDocRouter);
 app.use("/JobPost", RecuiterJobPost);
@@ -74,16 +70,9 @@ app.use('/degreeApplications', DegreeApplicationRoutes);
 app.use('/viewDegreeApplications', viewDegreeApplicationRoutes);
 app.use('/jobApplicationControl', jobApplicationContolByRecuiterRoutes);
 app.use('/api/recruiter/candidates', recruiterCandidateRoutes);
-// Degree listing images are public catalogue content, shown by the frontend on another origin
-app.use('/image', (_req, res, next) => {
-  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  next();
-}, express.static(path.join(__dirname, "../image")));
 // Uploaded CVs and chat files: signed-in, authorized downloads only
 app.use('/files', fileRoutes);
 app.use('/medicalStudentCv', medicalCvRoutes);
-
-app.use("/auth", LoginRegisterRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

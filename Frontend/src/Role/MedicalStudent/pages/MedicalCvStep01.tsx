@@ -20,7 +20,7 @@ const MedicalCvStep1: React.FC = () => {
     const userId = localStorage.getItem("userId");
     if (!userId) return;
 
-    fetch('http://localhost:3000/profile', { headers: { ...authHeaders(), 'x-user-id': userId } })
+    fetch('http://localhost:3000/profile', { headers: authHeaders() })
       .then(res => res.json())
       .then(data => {
         setFormData(prev => ({

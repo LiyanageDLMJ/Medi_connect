@@ -11,6 +11,7 @@ import {
   FiLogOut,
   FiFileText,
 } from "react-icons/fi";
+import { signOut } from "../../../../auth/session";
 
 const SidebarRecruiter = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -98,8 +99,7 @@ const SidebarRecruiter = () => {
           {/* Logout Button - always at the bottom */}
           <button
             onClick={() => {
-              localStorage.clear();
-              navigate("/login");
+              signOut();
             }}
             className="flex items-center gap-3 px-4 py-2 text-black hover:bg-red-100 hover:text-red-600 rounded-[12px] transition-all w-[calc(100%-32px)] mx-4"
           >
