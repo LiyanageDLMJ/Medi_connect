@@ -19,7 +19,7 @@ jobs:
       - name: Backend tests with coverage
         working-directory: Backend
         run: |
-          npm ci
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run test:coverage
       - uses: SonarSource/sonarqube-scan-action@v8   # use the version SonarQube Cloud's setup page shows
         env:
