@@ -1,31 +1,25 @@
 import express from 'express';
 import Message from '../models/MessageModel';
+import { signedInUser } from '../middleware/requireAuth';
 
 const router = express.Router();
 
-// GET /messages?user1=&user2=
+const conversationBetween = (userId: string, otherUserId: string) => ({
+  $or: [
+    { senderId: userId, receiverId: otherUserId },
+    { senderId: otherUserId, receiverId: userId },
+  ],
+});
+
+const involving = (userId: string) => ({ $or: [{ senderId: userId }, { receiverId: userId }] });
+
+// GET /messages?user2=
 router.get('/', async (req, res) => {
-  const { user1, user2 } = req.query as { user1?: string; user2?: string };
-  if (!user1) {
-    return res.status(400).json({ message: 'user1 is required' });
-  }
+  const me = signedInUser(req).id;
+  const { user2 } = req.query as { user2?: string };
   try {
-    let msgs;
-    if (user2) {
-      msgs = await Message.find({
-        $or: [
-          { senderId: user1, receiverId: user2 },
-          { senderId: user2, receiverId: user1 },
-        ],
-      }).sort({ createdAt: 1 });
-    } else {
-      msgs = await Message.find({
-        $or: [
-          { senderId: user1 },
-          { receiverId: user1 },
-        ],
-      }).sort({ createdAt: 1 });
-    }
+    const filter = user2 ? conversationBetween(me, String(user2)) : involving(me);
+    const msgs = await Message.find(filter).sort({ createdAt: 1 });
     res.json(msgs);
   } catch (err) {
     console.error('Fetch messages error', err);
@@ -36,7 +30,8 @@ router.get('/', async (req, res) => {
 // POST /messages
 router.post('/', async (req, res) => {
   try {
-    const msg = await Message.create(req.body);
+    const { receiverId, content, fileUrl, fileType } = req.body ?? {};
+    const msg = await Message.create({ senderId: signedInUser(req).id, receiverId, content, fileUrl, fileType });
     res.status(201).json(msg);
   } catch (err) {
     console.error('Save message error', err);
@@ -48,17 +43,17 @@ router.post('/', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Validate ObjectId format
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
       return res.status(400).json({ message: 'Invalid message ID format' });
     }
-    
+
     const deleted = await Message.findByIdAndDelete(id);
     if (!deleted) {
       return res.status(404).json({ message: 'Message not found' });
     }
-    
+
     console.log(`Message ${id} deleted successfully`);
     res.json({ message: 'Message deleted successfully' });
   } catch (err) {
@@ -67,19 +62,15 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-// DELETE /messages?user1=...&user2=... - delete all messages between two users
+// DELETE /messages?user2=
 router.delete('/', async (req, res) => {
-  const { user1, user2 } = req.query as { user1?: string; user2?: string };
-  if (!user1 || !user2) {
-    return res.status(400).json({ message: 'user1 and user2 are required' });
+  const me = signedInUser(req).id;
+  const { user2 } = req.query as { user2?: string };
+  if (!user2) {
+    return res.status(400).json({ message: 'user2 is required' });
   }
   try {
-    const result = await Message.deleteMany({
-      $or: [
-        { senderId: user1, receiverId: user2 },
-        { senderId: user2, receiverId: user1 },
-      ],
-    });
+    const result = await Message.deleteMany(conversationBetween(me, String(user2)));
     res.json({ message: 'Chat cleared', deletedCount: result.deletedCount });
   } catch (err) {
     console.error('Clear chat error', err);
@@ -87,34 +78,22 @@ router.delete('/', async (req, res) => {
   }
 });
 
-// GET /messages/latest?user1=...
+// GET /messages/latest
 router.get('/latest', async (req, res) => {
-  const { user1 } = req.query as { user1?: string };
-  if (!user1) {
-    return res.status(400).json({ message: 'user1 is required' });
-  }
+  const me = signedInUser(req).id;
   try {
-    // Find all messages involving user1
-    const msgs = await Message.find({
-      $or: [
-        { senderId: user1 },
-        { receiverId: user1 },
-      ],
-    }).sort({ createdAt: -1 });
+    const msgs = await Message.find(involving(me)).sort({ createdAt: -1 });
 
-    // Map to latest message per unique conversation (user1 <-> user2)
+    // Map to latest message per unique conversation
     const latestMap = new Map();
     msgs.forEach(msg => {
       // Conversation key: always store as lower id first for uniqueness
-      const ids = [msg.senderId, msg.receiverId].sort();
-      const key = ids.join('-');
-      // Only include conversations where user1 is one of the participants
-      if (ids.includes(user1) && !latestMap.has(key)) {
+      const key = [msg.senderId, msg.receiverId].sort((a, b) => a.localeCompare(b)).join('-');
+      if (!latestMap.has(key)) {
         latestMap.set(key, msg);
       }
     });
-    const latestMessages = Array.from(latestMap.values());
-    res.json(latestMessages);
+    res.json(Array.from(latestMap.values()));
   } catch (err) {
     console.error('Fetch latest messages error', err);
     res.status(500).json({ message: 'Server error' });

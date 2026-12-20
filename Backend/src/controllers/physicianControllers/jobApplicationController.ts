@@ -2,15 +2,12 @@ import { Request, Response } from "express";
 import JobApplication from "../../models/JobApplication";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
+import { signedInUser } from "../../middleware/requireAuth";
 
 // Add a new job application
 export const addJobApplication = async (req: Request, res: Response) => {
   try {
-    // Get userId from authentication middleware (recommended)
-    // const userId = req.user.id;
-
-    // TEMPORARY: If you don't have auth, get userId from frontend (not secure, but works for now)
-    const userId = req.body.userId;
+    const userId = signedInUser(req).id;
 
     console.log("Request body:", req.body);
     

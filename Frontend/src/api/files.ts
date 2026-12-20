@@ -1,7 +1,7 @@
 // Private files (CVs and chat attachments) go through the backend, which checks
 // the signed-in user before it stores or returns anything.
 
-const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
+import { API_BASE } from './http';
 
 export const authHeaders = (): Record<string, string> => ({
   Authorization: `Bearer ${localStorage.getItem('token') || ''}`,

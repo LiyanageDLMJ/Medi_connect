@@ -21,7 +21,6 @@ const InstitutionDashboard: React.FC = () => {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {

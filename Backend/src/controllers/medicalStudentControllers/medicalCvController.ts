@@ -1,15 +1,17 @@
 import { Request, Response } from "express";
 import MedicalStudentCv from "../../models/MedicalStudentCv";
+import { signedInUser } from "../../middleware/requireAuth";
 
 /**
- * Create a new Medical Student CV
- * Expects body: { userId, templateId, data, pdfUrl }
+ * Create or replace the signed-in student's CV
+ * Expects body: { data }
  */
 export const createMedicalCv = async (req: Request, res: Response) => {
   try {
-    const { userId, data } = req.body;
+    const userId = signedInUser(req).id;
+    const { data } = req.body;
 
-    if (!userId || !data) {
+    if (!data) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 

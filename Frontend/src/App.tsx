@@ -20,6 +20,7 @@ import InstitutionDashboard from "./Role/higherEducation/pages/Dashboard";
 import "react-datepicker/dist/react-datepicker.css";
 import Home from "./LoginRegister/Home/Home";
 import ForgotPassword from "./LoginRegister/login/ForgetPassword";
+import ResetPassword from "./LoginRegister/login/ResetPassword";
 import Login from "./LoginRegister/login/Login";
 import Footer from "./Components/FooterDiv/Footer"; // Adjust the path as needed
 import WithFooter from "./Layout/WithFooter"; // Adjust the path as needed
@@ -61,6 +62,7 @@ const App = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
 
         {/* Without Footer Routes */}

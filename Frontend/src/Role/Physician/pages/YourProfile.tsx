@@ -26,13 +26,11 @@ const YourProfile = () => {
     const fetchProfile = async () => {
       try {
         const token = localStorage.getItem('token');
-        const userId = localStorage.getItem('userId');
         const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
         
         const res = await fetch(`${API_BASE}/profile`, {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId || '',
           },
         });
         

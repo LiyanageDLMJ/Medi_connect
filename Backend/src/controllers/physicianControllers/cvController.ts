@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import CvDoctorUpdate from '../../models/CvUpdate';
 import { supabase } from "../../utils/supabase";
 import { cvPathForOwner } from "../../services/cvStorage";
+import { signedInUser } from "../../middleware/requireAuth";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;
@@ -51,7 +52,8 @@ export const addDoctorCv = async (req: Request, res: Response) => {
     try {
         console.log("Received CV data:", req.body);
   
-        const { resumeRawUrl, certificationInput: certInput, userId, ...bodyData } = req.body;
+        const { resumeRawUrl, certificationInput: certInput, userId: _ignoredUserId, ...bodyData } = req.body;
+        const userId = signedInUser(req).id;
 
         // Validate required fields
         const requiredFields = [

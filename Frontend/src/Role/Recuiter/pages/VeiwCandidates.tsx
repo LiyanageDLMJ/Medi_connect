@@ -59,7 +59,6 @@ const ViewCandidates = () => {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {
@@ -76,10 +75,8 @@ const ViewCandidates = () => {
   const fetchApplications = async () => {
     try {
       const token = localStorage.getItem('token');
-      const userId = localStorage.getItem('userId');
       const headers: any = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (userId) headers['x-user-id'] = userId;
       const response = await axios.get('http://localhost:3000/jobApplicationControl/getApplications', { headers });
       setApplications(response.data);
       setError(null);
