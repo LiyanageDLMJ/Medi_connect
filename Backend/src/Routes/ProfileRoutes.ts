@@ -5,6 +5,8 @@ import path from 'path';
 import fs from 'fs';
 import cloudinary from '../Config/cloudinaryConfig';
 import User from '../models/UserModel';
+import { validateBody } from '../middleware/c02Validation';
+import { profileUpdateSchema } from '../validation/c02Schemas';
 
 const router = express.Router();
 
@@ -88,7 +90,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with Cloudinary photo upload)
-router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: Response) => {
+router.put('/', mockAuth, upload.single('photo'), validateBody(profileUpdateSchema), async (req: AuthRequest, res: Response) => {
   try {
     const userId = (req as AuthRequest).userId;
     if (!userId) return res.status(401).json({ message: 'Unauthenticated' });

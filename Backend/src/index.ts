@@ -22,6 +22,7 @@ import { createServer } from "http";
 import { attachSocket } from "./socketServer";
 import recruiterCandidateRoutes from "./Routes/RecuiterRoutes/CandidateRoutes";
 import medicalCvRoutes from "./Routes/MedicalStudentRoutes/medicalCvRoutes";
+import { rejectMongoOperators } from "./middleware/c02Validation";
 connectDB();
 
 connectDB(); 
@@ -51,6 +52,7 @@ app.options('*', cors());
 
 // Middleware to parse JSON
 app.use(express.json({ limit: '10mb' })); // or higher if needed
+app.use(rejectMongoOperators);
 
 // Create uploads folder if it doesn't exist
 const uploadDir = path.join(__dirname, "../uploads");
