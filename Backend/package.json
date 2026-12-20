@@ -5,6 +5,7 @@
   "main": "index.ts",
   "scripts": {
     "test": "jest",
+    "test:coverage": "jest --coverage",
     "start": "nodemon",
     "setup:storage": "ts-node scripts/setupStorage.ts"
   },
