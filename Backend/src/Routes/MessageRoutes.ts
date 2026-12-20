@@ -88,7 +88,7 @@ router.get('/latest', async (req, res) => {
     const latestMap = new Map();
     msgs.forEach(msg => {
       // Conversation key: always store as lower id first for uniqueness
-      const key = [msg.senderId, msg.receiverId].sort().join('-');
+      const key = [msg.senderId, msg.receiverId].sort((a, b) => a.localeCompare(b)).join('-');
       if (!latestMap.has(key)) {
         latestMap.set(key, msg);
       }

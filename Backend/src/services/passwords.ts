@@ -12,12 +12,17 @@ const BCRYPT_ROUNDS = 12;
 
 const LEET_TO_LETTER: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i' };
 
+const isLetter = (char: string) => char >= 'a' && char <= 'z';
+
 // "P@ssw0rd2024!" -> "password"
-const toBaseWord = (password: string): string =>
-  password
-    .toLowerCase()
-    .replace(/^[^a-z]+|[^a-z]+$/g, '')
-    .replace(/[013457@$!]/g, (char) => LEET_TO_LETTER[char]);
+const toBaseWord = (password: string): string => {
+  const lower = password.toLowerCase();
+  let start = 0;
+  let end = lower.length;
+  while (start < end && !isLetter(lower[start])) start++;
+  while (end > start && !isLetter(lower[end - 1])) end--;
+  return lower.slice(start, end).replace(/[013457@$!]/g, (char) => LEET_TO_LETTER[char]);
+};
 
 const commonBaseWords = new Set(
   [...commonPasswordList.passwords, 'mediconnect'].map(toBaseWord).filter((word) => word.length >= 3)
