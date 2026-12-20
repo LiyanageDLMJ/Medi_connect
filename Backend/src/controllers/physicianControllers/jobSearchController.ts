@@ -20,7 +20,8 @@ export const searchJobs = async (req: Request, res: Response) => {
     const jobs = await Job.find(filter).limit(50);
     res.json(jobs);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error });
+    console.error("Server Error:", error);
+    res.status(500).json({ message: 'Server Error' });
   }
 };
 
@@ -31,9 +32,9 @@ export const getAllJobs = async (req: Request, res: Response) => {
     const jobs = await Job.find().sort({ postedDate: -1 });
     res.status(200).json(jobs);
   } catch (error: any) {
+    console.error("Failed to fetch jobs:", error);
     res.status(500).json({ 
-      message: "Failed to fetch jobs", 
-      error: error.message 
+      message: "Failed to fetch jobs"
     });
   }
 };
@@ -59,8 +60,7 @@ export const getJobById = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error("Error fetching job details:", error);
     res.status(500).json({ 
-      message: "Failed to fetch job details", 
-      error: error.message 
+      message: "Failed to fetch job details"
     });
   }
 };

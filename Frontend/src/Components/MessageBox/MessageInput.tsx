@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FaPaperclip, FaImage, FaMicrophone, FaPaperPlane } from 'react-icons/fa';
 import toast from 'react-hot-toast';
+import { uploadChatFile } from '../../api/files';
 import './MessageBox.css';
 
 type Props = {
@@ -10,8 +11,6 @@ type Props = {
 const MessageInput: React.FC<Props> = ({ onSend }) => {
   const [text, setText] = useState('');
   const [uploading, setUploading] = useState(false);
-
-  const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
 
   const handleSend = () => {
     if (text.trim()) {
@@ -25,11 +24,7 @@ const MessageInput: React.FC<Props> = ({ onSend }) => {
     if (!file) return;
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch(`${API_BASE}/chat/upload`, { method: 'POST', body: formData });
-      const data = await res.json();
-      onSend('', { url: data.fileUrl, type: file.type });
+      onSend('', { url: await uploadChatFile(file), type: file.type });
     } catch (err) {
       console.error(err);
       toast.error('File upload failed');
@@ -44,11 +39,7 @@ const MessageInput: React.FC<Props> = ({ onSend }) => {
     if (!file) return;
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch(`${API_BASE}/chat/upload`, { method: 'POST', body: formData });
-      const data = await res.json();
-      onSend('', { url: data.fileUrl, type: file.type });
+      onSend('', { url: await uploadChatFile(file), type: file.type });
     } catch (err) {
       console.error(err);
       toast.error('Image upload failed');

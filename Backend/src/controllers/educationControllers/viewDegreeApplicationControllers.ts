@@ -90,11 +90,9 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
     });
   } catch (error: unknown) {
     console.error("Error fetching applications:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred";
     res.status(500).json({
       success: false,
-      message: "An error occurred while fetching applications",
-      error: process.env.NODE_ENV === "development" ? errorMessage : undefined,
+      message: "An error occurred while fetching applications"
     });
   }
 };

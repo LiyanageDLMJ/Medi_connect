@@ -12,6 +12,7 @@ import {
   FiFileText,
 } from "react-icons/fi";
 import { initiateSocket, getSocket } from "../../../Components/MessageBox/socket";
+import { signOut } from "../../../auth/session";
 
 const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -37,8 +38,7 @@ const Sidebar = () => {
   const [unread, setUnread] = useState(false);
   
   useEffect(() => {
-    const userId = localStorage.getItem('userId') || '1';
-    initiateSocket(userId);
+    initiateSocket();
     const socket = getSocket();
     if (!socket) return;
     socket.on('receive_message', () => {
@@ -97,8 +97,7 @@ const Sidebar = () => {
           {/* Logout Button - flush with bottom */}
           <button
             onClick={() => {
-              localStorage.clear();
-              navigate('/login');
+              signOut();
             }}
             className="flex items-center gap-3 px-4 py-2 text-black hover:bg-red-100 hover:text-red-600 rounded-[12px] transition-all mb-6 mx-4"
             style={{ width: 'calc(100% - 2rem)' }}

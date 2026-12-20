@@ -96,11 +96,9 @@ export const submitApplication = async (req: Request, res: Response) => {
     });
   } catch (error: unknown) {
     console.error("Error submitting application:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred";
     return res.status(500).json({
       success: false,
-      message: "An error occurred while processing your application",
-      error: process.env.NODE_ENV === "development" ? errorMessage : undefined,
+      message: "An error occurred while processing your application"
     });
   }
 };

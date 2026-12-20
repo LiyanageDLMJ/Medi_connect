@@ -2,7 +2,7 @@ import React, { useEffect, useState, ChangeEvent, FormEvent } from 'react';
 import styles from './ProfilePage.module.css';
 import toast from 'react-hot-toast';
 import { FaUser, FaEnvelope, FaIdBadge, FaBirthdayCake, FaInfoCircle, FaCamera, FaChevronRight, FaMapMarkerAlt, FaStethoscope, FaGraduationCap, FaUniversity, FaClock, FaExclamationTriangle } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { signOut } from '../../auth/session';
 
 
 interface Profile {
@@ -46,7 +46,6 @@ const ProfilePage: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [formState, setFormState] = useState<Partial<Profile>>({});
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const navigate = useNavigate();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteReason, setDeleteReason] = useState('');
   const [customReason, setCustomReason] = useState('');
@@ -54,7 +53,6 @@ const ProfilePage: React.FC = () => {
   const [dragActive, setDragActive] = useState(false);
 
   const token = localStorage.getItem('token');
-  const userId = localStorage.getItem('userId') || ''; // saved at login
 
   const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
 
@@ -63,7 +61,6 @@ const ProfilePage: React.FC = () => {
       const res = await fetch(`${API_BASE}/profile`, {
         headers: {
           Authorization: `Bearer ${token}`,
-          'x-user-id': userId,
         },
       });
       const data = await res.json();
@@ -153,7 +150,6 @@ const ProfilePage: React.FC = () => {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${token}`,
-          'x-user-id': userId,
         },
         body: formData,
       });
@@ -197,14 +193,11 @@ const ProfilePage: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'x-user-id': userId,
         },
         body: JSON.stringify({ reason: reasonToSend }),
       });
       if (res.ok) {
-        localStorage.clear();
-        setShowDeleteModal(false);
-        navigate('/login');
+        signOut();
       } else {
         toast('Failed to delete account.', {
           duration: 3000,

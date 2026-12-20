@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from "../components/Sidebar";
 import { Menu, Search, Bell, ChevronDown } from "lucide-react";
-import { supabase } from '../../../utils/supabase';
+import { uploadCv } from '../../../api/files';
 
 const MedicalCvStep2: React.FC = () => {
   const navigate = useNavigate();
@@ -35,51 +35,6 @@ const MedicalCvStep2: React.FC = () => {
     }
   };
   
-  const uploadToSupabase = async (file: File): Promise<string> => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-    const filePath = `medical_cvs/${fileName}`;
-
-    console.log("Starting Supabase upload...");
-    console.log("File:", file.name, "Size:", file.size);
-    console.log("Target bucket: cvdata");
-    console.log("Target path:", filePath);
-
-    try {
-      setUploadProgress(10);
-      
-      // Upload to Supabase cvdata bucket
-      const { data, error } = await supabase.storage
-        .from('cvdata')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (error) {
-        console.error("Supabase storage error:", error);
-        throw new Error(`Upload failed: ${error.message}`);
-      }
-
-      console.log("Upload successful, data:", data);
-      setUploadProgress(70);
-
-      // Get the public URL from cvdata bucket
-      const { data: urlData } = supabase.storage
-        .from('cvdata')
-        .getPublicUrl(filePath);
-
-      setUploadProgress(100);
-      
-      console.log("Supabase upload completed successfully!");
-      console.log("Public URL:", urlData.publicUrl);
-      return urlData.publicUrl;
-    } catch (error) {
-      console.error("Supabase upload failed:", error);
-      throw error;
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
@@ -120,16 +75,18 @@ const MedicalCvStep2: React.FC = () => {
     try {
       setIsUploading(true);
 
-      // Upload PDF to Supabase and obtain public URL
-      const supabaseUrl = await uploadToSupabase(resumeFile);
+      // Upload the CV to private storage through the backend
+      setUploadProgress(10);
+      const resumeRawUrl = await uploadCv(resumeFile);
+      setUploadProgress(100);
 
-      const finalPayload = { ...payload, resumeRawUrl: supabaseUrl };
+      const finalPayload = { ...payload, resumeRawUrl };
 
       const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:3000' : window.location.origin;
       const res = await fetch(`${API_BASE}/medicalStudentCv`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: localStorage.getItem('userId'), data: finalPayload })
+        body: JSON.stringify({ data: finalPayload })
       });
 
       const json = await res.json();

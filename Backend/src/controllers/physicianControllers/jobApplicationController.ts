@@ -1,17 +1,13 @@
-import cloudinary from "../../Config/cloudinaryConfig";
 import { Request, Response } from "express";
 import JobApplication from "../../models/JobApplication";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
+import { signedInUser } from "../../middleware/requireAuth";
 
 // Add a new job application
 export const addJobApplication = async (req: Request, res: Response) => {
   try {
-    // Get userId from authentication middleware (recommended)
-    // const userId = req.user.id;
-
-    // TEMPORARY: If you don't have auth, get userId from frontend (not secure, but works for now)
-    const userId = req.body.userId;
+    const userId = signedInUser(req).id;
 
     console.log("Request body:", req.body);
     
@@ -54,8 +50,7 @@ export const addJobApplication = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error("Error in addJobApplication:", error);
     res.status(500).json({ 
-      message: "Failed to submit application", 
-      error: error.message 
+      message: "Failed to submit application"
     });
   }
 };
@@ -67,7 +62,7 @@ export const getAllJobApplications = async (req: Request, res: Response) => {
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Error fetching job applications:", error.message);
-    res.status(500).json({ message: "Failed to fetch applications", error: error.message });
+    res.status(500).json({ message: "Failed to fetch applications" });
   }
 };
 
@@ -84,7 +79,7 @@ export const getJobApplicationById = async (req: Request, res: Response) => {
     res.status(200).json(application);
   } catch (error: any) {
     console.error("Error fetching job application:", error.message);
-    res.status(500).json({ message: "Failed to fetch application", error: error.message });
+    res.status(500).json({ message: "Failed to fetch application" });
   }
 };
 
@@ -101,7 +96,7 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
     res.status(200).json({ message: "Application deleted successfully" });
   } catch (error: any) {
     console.error("Error deleting job application:", error.message);
-    res.status(500).json({ message: "Failed to delete application", error: error.message });
+    res.status(500).json({ message: "Failed to delete application" });
   }
 };
 
@@ -114,9 +109,9 @@ export const getApplicationsByEmail = async (req: Request, res: Response) => {
     
     res.status(200).json(applications);
   } catch (error: any) {
+    console.error("Failed to fetch applications:", error);
     res.status(500).json({ 
-      message: "Failed to fetch applications", 
-      error: error.message 
+      message: "Failed to fetch applications"
     });
   }
 };
@@ -130,9 +125,9 @@ export const getUserApplications = async (req: Request, res: Response) => {
       .sort({ appliedDate: -1 });
     res.status(200).json(applications);
   } catch (error: any) {
+    console.error("Failed to fetch applications:", error);
     res.status(500).json({ 
-      message: "Failed to fetch applications",
-      error: error.message 
+      message: "Failed to fetch applications"
     });
   }
 };

@@ -5,9 +5,10 @@ import DoctorForm from '../register/forms/DoctorForm';
 import MedicalStudentForm from '../register/forms/MedicalStudentForm';
 import RecruiterForm from '../register/forms/RecruiterForm';
 import EducationalInstituteForm from '../register/forms/EducationalInstituteForm';
-import { InputGroup, Label, Input, Select } from '../components/StyledFormComponents';
+import { InputGroup, Label, Input, Select, Hint } from '../components/StyledFormComponents';
 import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_RULE } from '../../auth/passwordRule';
 
 type UserType = 'doctor' | 'medical_student' | 'recruiter' | 'educational_institute' | '';
 
@@ -186,10 +187,15 @@ const Register = () => {
                 type="password"
                 name="password"
                 placeholder=""
+                autoComplete="new-password"
+                minLength={PASSWORD_MIN_LENGTH}
+                maxLength={PASSWORD_MAX_LENGTH}
                 value={formData.password}
                 onChange={handleChange}
+                aria-describedby="password-rule"
                 required
               />
+              <Hint id="password-rule">{PASSWORD_RULE}</Hint>
             </InputGroup>
 
             <InputGroup>

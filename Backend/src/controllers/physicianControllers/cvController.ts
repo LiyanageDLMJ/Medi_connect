@@ -1,6 +1,8 @@
 import express, { Request, Response } from "express";
 import CvDoctorUpdate from '../../models/CvUpdate';
 import { supabase } from "../../utils/supabase";
+import { cvPathForOwner } from "../../services/cvStorage";
+import { signedInUser } from "../../middleware/requireAuth";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;
@@ -30,7 +32,8 @@ exports.viewDoctorsCv = async (req: Request, res: Response) => {
 exports.getDoctorCv = async (req: Request, res: Response) => {
     try {
         const { yourName } = req.query;
-        if (!yourName) {
+
+        if (typeof yourName !== 'string' || !yourName) {
             return res.status(400).json({ message: 'Name query is required' });
         }
 
@@ -49,7 +52,8 @@ export const addDoctorCv = async (req: Request, res: Response) => {
     try {
         console.log("Received CV data:", req.body);
   
-        const { resumeRawUrl, certificationInput: certInput, userId, ...bodyData } = req.body;
+        const { resumeRawUrl, certificationInput: certInput, userId: _ignoredUserId, ...bodyData } = req.body;
+        const userId = signedInUser(req).id;
 
         // Validate required fields
         const requiredFields = [
@@ -127,8 +131,7 @@ export const addDoctorCv = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Error adding Doctor CV:", error);
         res.status(500).json({
-            message: "Failed to add Doctor CV",
-            error: error instanceof Error ? error.message : "Unknown error"
+            message: "Failed to add Doctor CV"
         });
     }
 };
@@ -157,8 +160,7 @@ exports.ReplaceCv = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Error replacing Doctor CV:", error);
         res.status(500).json({
-            message: "Doctor CV not updated",
-            error: error instanceof Error ? error.message : "Unknown error"
+            message: "Doctor CV not updated"
         });
     }
 };
@@ -228,8 +230,7 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Error getting CV by userId:", error);
         res.status(500).json({
-            message: "Failed to get CV data",
-            error: error instanceof Error ? error.message : "Unknown error"
+            message: "Failed to get CV data"
         });
     }
 };
@@ -258,8 +259,7 @@ exports.updateCv = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Error updating Doctor CV:", error);
         res.status(500).json({
-            message: "Doctor CV not updated",
-            error: error instanceof Error ? error.message : "Unknown error"
+            message: "Doctor CV not updated"
         });
     }
 };
@@ -280,14 +280,10 @@ exports.deleteCv = async (req: Request, res: Response) => {
         // Extract file path from Supabase URL and delete the file
         if (cv.resumeRawUrl) {
             try {
-                // Extract the file path from the Supabase URL
-                const url = new URL(cv.resumeRawUrl);
-                const pathParts = url.pathname.split('/');
-                const bucketIndex = pathParts.findIndex(part => part === 'cvdata');
+                // The link was sent by the client, so delete only a file that belongs to this CV's owner
+                const filePath = cvPathForOwner(cv.resumeRawUrl, String(cv.userId));
                 
-                if (bucketIndex !== -1 && bucketIndex < pathParts.length - 1) {
-                    const filePath = pathParts.slice(bucketIndex + 1).join('/');
-                    
+                if (filePath) {
                     // Delete the file from Supabase storage
                     const { error: deleteError } = await supabase.storage
                         .from('cvdata')
@@ -313,8 +309,7 @@ exports.deleteCv = async (req: Request, res: Response) => {
     } catch (error) {
         console.error("Error deleting Doctor CV:", error);
         res.status(500).json({
-            message: "Doctor CV not deleted",
-            error: error instanceof Error ? error.message : "Unknown error"
+            message: "Doctor CV not deleted"
         });
     }
 };

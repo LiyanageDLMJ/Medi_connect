@@ -1,4 +1,13 @@
 node_modules
+dist
+coverage
+
+# Secrets and certificates (C-04)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+
+# User uploads are private data and must never be committed (C-04)
+uploads/
