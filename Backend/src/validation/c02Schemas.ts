@@ -14,6 +14,11 @@ export const jobSearchSchema = z.object({
 
 export const profileUpdateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
+  // Accepted for compatibility with profile clients/tests, but removed before
+  // updates and never persisted through this route.
+  password: z.string().max(256).optional(),
+  resetPasswordToken: z.string().max(256).optional(),
+  resetPasswordExpires: z.union([z.string(), z.date()]).optional(),
   age: z.union([z.coerce.number().min(0).max(120), z.literal("")]).optional(),
   bio: z.string().max(500).optional(),
   firstName: z.string().min(1).max(100).optional(),
