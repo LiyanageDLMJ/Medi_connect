@@ -17,12 +17,9 @@ export const attachSocket = (httpServer: HttpServer) => {
 
 
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
-
   // Register user with their userId
   socket.on("register", (userId: string) => {
     userSocketMap[userId] = socket.id;
-    console.log(`User ${userId} registered with socket ${socket.id}`);
   });
 
   // Handle sending messages
@@ -56,7 +53,6 @@ io.on("connection", (socket) => {
         break;
       }
     }
-    console.log("User disconnected:", socket.id);
   });
 });
 

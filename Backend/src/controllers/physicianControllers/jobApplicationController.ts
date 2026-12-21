@@ -13,7 +13,6 @@ export const addJobApplication = async (req: Request, res: Response) => {
     // TEMPORARY: If you don't have auth, get userId from frontend (not secure, but works for now)
     const userId = req.body.userId;
 
-    console.log("Request body:", req.body);
     
     const { name, email, phone, experience, jobId } = req.body;
     
@@ -25,11 +24,9 @@ export const addJobApplication = async (req: Request, res: Response) => {
     // Find job using jobId field (not _id)
     const job = await Job.findOne({ jobId: jobId });
     if (!job) {
-      console.log("Job not found with jobId:", jobId);
       return res.status(400).json({ message: "Job not found" });
     }
     
-    console.log("Job found:", job);
     
     // Create the job application
     const newApplication = new JobApplication({

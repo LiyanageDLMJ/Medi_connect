@@ -82,7 +82,6 @@ router.get('/:userId', async (req: Request, res: Response) => {
     
     res.json(user);
   } catch (err) {
-    console.error('Get user profile error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -94,8 +93,6 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
     if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
     
     const updateData: any = { ...req.body };
-    console.log('Profile update request for user', userId, 'with data:', updateData); // DEBUG LOG
-    console.log('Contact number in request:', updateData.contactNumber); // DEBUG LOG for contact number
     // Fix: Convert 'resetPasswordExpires' string 'null' to actual null
     if (updateData.resetPasswordExpires === 'null') {
       updateData.resetPasswordExpires = null;
@@ -120,20 +117,17 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
         updateData.photoUrl = result.secure_url;
         
       } catch (cloudinaryError) {
-        console.error('Cloudinary upload error:', cloudinaryError);
-        
         // Clean up uploaded file if it exists
         if (req.file && req.file.path) {
           try {
             fs.unlinkSync(req.file.path);
-          } catch (unlinkError) {
-            console.error('Error deleting temporary file:', unlinkError);
+          } catch {
+            return res.status(500).json({ message: 'Failed to upload photo to Cloudinary' });
           }
         }
         
         return res.status(500).json({ 
           message: 'Failed to upload photo to Cloudinary',
-          error: cloudinaryError instanceof Error ? cloudinaryError.message : 'Unknown error'
         });
       }
     }
@@ -150,8 +144,6 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
     }
     
     const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).lean();
-    console.log('Updated user contact number:', (updatedUser as any)?.contactNumber); // DEBUG LOG
-
     // Map currentInstitute to school for MedicalStudent
     if (updatedUser && updatedUser.userType === 'MedicalStudent') {
       if ((updatedUser as any).currentInstitute) {
@@ -169,20 +161,17 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
     });
     
   } catch (err) {
-    console.error('Profile update error:', err);
-    
     // Clean up uploaded file if it exists
     if (req.file && req.file.path) {
       try {
         fs.unlinkSync(req.file.path);
-      } catch (unlinkError) {
-        console.error('Error deleting temporary file:', unlinkError);
+      } catch {
+        return res.status(500).json({ message: 'Server error' });
       }
     }
     
     res.status(500).json({ 
-      message: 'Server error',
-      error: err instanceof Error ? err.message : 'Unknown error'
+      message: 'Server error'
     });
   }
 });
@@ -191,7 +180,6 @@ router.put('/', mockAuth, upload.single('photo'), async (req: AuthRequest, res: 
 router.delete('/', mockAuth, async (req: AuthRequest, res: Response) => {
   try {
     const userId = (req as AuthRequest).userId;
-    const { reason } = req.body;
     if (!userId) return res.status(401).json({ message: 'Unauthenticated' });
     
     // Get user before deletion to clean up Cloudinary image
@@ -204,26 +192,17 @@ router.delete('/', mockAuth, async (req: AuthRequest, res: Response) => {
         const fullPublicId = `profile-photos/${publicId}`;
         
         await cloudinary.uploader.destroy(fullPublicId);
-      } catch (cloudinaryError) {
-        console.error('Error deleting from Cloudinary:', cloudinaryError);
+      } catch {
         // Continue with account deletion even if Cloudinary deletion fails
       }
-    }
-    
-    // Optionally log the reason for auditing
-    if (reason) {
-      console.log(`User ${userId} deleted their account. Reason: ${reason}`);
-      // You could also save this to a DB collection if needed
     }
     
     await User.findByIdAndDelete(userId);
     res.json({ message: 'Account deleted successfully' });
     
   } catch (err) {
-    console.error('Account deletion error:', err);
     res.status(500).json({ 
-      message: 'Server error',
-      error: err instanceof Error ? err.message : 'Unknown error'
+      message: 'Server error'
     });
   }
 });

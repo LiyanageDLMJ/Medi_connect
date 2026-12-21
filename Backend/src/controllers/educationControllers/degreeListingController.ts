@@ -6,8 +6,6 @@ type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => 
 
 export const createDegree: AsyncRequestHandler = async (req, res, next) => {
   try {
-    console.log("Received degree data:", req.body);
-    console.log("Received file:", req.file);
 
     const {
       degreeName,
@@ -48,11 +46,9 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
     }
 
     const newDegree: IDegree = new Degree(degreeData);
-    console.log("Degree object before save:", newDegree);
     
 
     const savedDegree = await newDegree.save();
-    console.log("Degree saved successfully:", savedDegree);
 
     res.status(201).json(savedDegree);
   } catch (error: any) {

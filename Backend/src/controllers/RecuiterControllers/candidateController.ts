@@ -40,7 +40,6 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
     if (currentLocation) filter.currentLocation = { $regex: currentLocation, $options: "i" };
     if (experience) filter.experience = { $regex: experience, $options: "i" };
 
-    console.log('Filter being applied:', filter); // Debug log
 
     const docs = await CvDoctorUpdate.find(filter)
       .limit(Number(limit))
@@ -69,7 +68,6 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
             }
           }
         } catch (error) {
-          console.warn('Error parsing graduation date:', doc.graduationDate);
           graduationYear = 'N/A';
         }
       }

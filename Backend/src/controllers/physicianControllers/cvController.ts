@@ -47,7 +47,6 @@ exports.getDoctorCv = async (req: Request, res: Response) => {
 
 export const addDoctorCv = async (req: Request, res: Response) => {
     try {
-        console.log("Received CV data:", req.body);
   
         const { resumeRawUrl, certificationInput: certInput, userId, ...bodyData } = req.body;
 
@@ -87,7 +86,6 @@ export const addDoctorCv = async (req: Request, res: Response) => {
             });
         }
 
-        console.log("Resume URL validation passed:", resumeRawUrl);
 
         // Handle certification input
         let certificationInput = [];
@@ -109,13 +107,11 @@ export const addDoctorCv = async (req: Request, res: Response) => {
             userId // Add userId to the CV data
         };
 
-        console.log("Saving doctor data to MongoDB:", doctorData);
 
         // Save to database
         const doctor = new CvDoctorUpdate(doctorData);
         const result = await doctor.save();
 
-        console.log("Doctor CV saved successfully:", result._id);
 
         res.status(201).json({
             message: "Doctor CV added successfully",
@@ -172,7 +168,6 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
             return res.status(400).json({ message: 'User ID is required' });
         }
 
-        console.log("Searching for CV with userId:", userId);
 
         // First try to find CV by userId
         let cvData = await CvDoctorUpdate.findOne({ 
@@ -181,14 +176,12 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
 
         // If not found by userId, try to find by user's email (fallback for existing records)
         if (!cvData) {
-            console.log("CV not found by userId, trying to find by email...");
             
             // Get user's email from the user collection
             const User = require('../../models/UserModel').default;
             const user = await User.findById(userId);
             
             if (user && user.email) {
-                console.log("Searching for CV with email:", user.email);
                 cvData = await CvDoctorUpdate.findOne({ 
                     contactEmail: user.email 
                 }).sort({ createdAt: -1 });
@@ -196,7 +189,6 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
             
             // If still not found, try to find by user's name (another fallback)
             if (!cvData && user && user.name) {
-                console.log("CV not found by email, trying to find by name:", user.name);
                 cvData = await CvDoctorUpdate.findOne({ 
                     yourName: user.name 
                 }).sort({ createdAt: -1 });
@@ -204,14 +196,12 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
         }
 
         if (!cvData) {
-            console.log("No CV found for user");
             return res.status(404).json({ 
                 message: 'No CV found for this user',
                 hasCv: false 
             });
         }
 
-        console.log("CV found:", cvData.yourName, "with resume URL:", cvData.resumeRawUrl);
 
         res.status(200).json({
             message: 'CV data retrieved successfully',
