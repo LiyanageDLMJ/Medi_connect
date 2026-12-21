@@ -8,10 +8,10 @@ import { parsePagination } from "../../utils/queryGuards";
 // View all job posts (for current recruiter)
 export const viewJobs = async (req: Request, res: Response) => {
   try {
-    const recruiterId = signedInUser(req).id;
+    const recruiterId = String(signedInUser(req).id);
     const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Find jobs posted by this recruiter
-    const jobs = await JobPost.find({ recruiterId }).skip(skip).limit(limit);
+    const jobs = await JobPost.find({ recruiterId: { $eq: recruiterId } }).skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch jobs:", error);

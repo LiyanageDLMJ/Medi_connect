@@ -177,6 +177,12 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
       .query({ search: 'a'.repeat(101) })
       .set('Authorization', bearer(doctor))
       .expect(400);
+
+    await request(app)
+      .get('/users')
+      .query({ userType: { $ne: '' } })
+      .set('Authorization', bearer(doctor))
+      .expect(400);
   });
 
   it('returns at most 50 records even when a larger limit is requested', async () => {
@@ -288,11 +294,11 @@ describe('TM-05-03 upload count, size, and quota limits', () => {
       .attach('cv', over5Mb, { filename: 'big.pdf', contentType: 'application/pdf' })
       .expect(413);
 
-    const over10Mb = Buffer.alloc(10 * 1024 * 1024 + 1, 0x25);
+    const over8Mb = Buffer.alloc(8_000_001, 0x25);
     await request(app)
       .post('/chat/upload')
       .set('Authorization', auth)
-      .attach('file', over10Mb, { filename: 'big.pdf', contentType: 'application/pdf' })
+      .attach('file', over8Mb, { filename: 'big.pdf', contentType: 'application/pdf' })
       .expect(413);
 
     // Ensure valid chat upload still succeeds

@@ -15,7 +15,7 @@
 | 3. 100 requests / 15 min and 30 uploads / hour per user | `apiLimiter` runs after `requireAuth` in `src/app.ts`; `uploadLimiter` (and `profileUploadLimiter` for multipart `PUT /profile`) guards all upload routes; `allowSocketMessage()` enforces 100 `send_message` events / 15 min per user in `src/socketServer.ts`. Quotas do not depend on role (`TM-05-09`) and no route exposes or resets counters (`TM-05-06`). |
 | 4. Search text escaped and max 100 characters | `parseSearchTerm()` in `src/utils/queryGuards.ts` rejects non-strings and strings over 100 characters with `400`, and escapes regex metacharacters. Applied across job, degree, degree application, CV, candidate, and user searches. |
 | 5. Results capped at 50 records per page | `parsePagination()` in `src/utils/queryGuards.ts` clamps `limit` to `1..50` and enforces `page >= 1`. Applied across list/search routes, including `GET /messages` and `GET /messages/latest` (aggregated). |
-| 6. One file per upload; 5 MB CV/photo, 10 MB chat | `limits: { files: 1, fileSize }` enforced on `FileRoutes.ts` (5 MB), `profilePhotoUpload.ts` (5 MB), `multerConfig.ts` (5 MB CV and degree images), and `ChatUploadRoutes.ts` (10 MB). `express.json` and `express.urlencoded` tightened to `1mb`. |
+| 6. One file per upload; 5 MB CV/photo, 10 MB chat | `limits: { files: 1, fileSize }` enforced on `FileRoutes.ts` (5 MB), `profilePhotoUpload.ts` (5 MB), `multerConfig.ts` (5 MB CV and degree images), and `ChatUploadRoutes.ts` (8 MB — within the 10 MB policy ceiling and aligned with SonarQube S5693). `express.json` and `express.urlencoded` tightened to `1mb`. |
 
 ## Storage design
 

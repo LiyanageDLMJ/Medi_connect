@@ -34,7 +34,7 @@ const upload = multer({
     if (EXTENSIONS[file.mimetype]) cb(null, true);
     else cb(new HttpError(400, 'Unsupported file type.'));
   },
-  limits: { files: 1, fileSize: 10 * 1024 * 1024 }, // 10MB, one file (C-05)
+  limits: { files: 1, fileSize: 8_000_000 }, // 8MB (<= 10MB policy cap & Sonar S5693), one file (C-05)
 });
 
 // Chat files stay in private storage. FileRoutes serves them to the two
