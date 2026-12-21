@@ -1,6 +1,10 @@
 import express from 'express';
 import { Request, Response } from 'express';
 import User from '../models/UserModel';
+import upload from '../middleware/profilePhotoUpload';
+import { signedInUser } from '../middleware/requireAuth';
+import { deletePhoto, savePhoto } from '../services/photoStorage';
+import { SENSITIVE_FIELDS, toPublicProfile } from '../utils/sensitiveFields';
 import { validateBody } from '../middleware/c02Validation';
 import { profileUpdateSchema } from '../validation/c02Schemas';
 
@@ -44,7 +48,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with Cloudinary photo upload)
-router.put('/', mockAuth, upload.single('photo'), validateBody(profileUpdateSchema), async (req: AuthRequest, res: Response) => {
+router.put('/', upload.single('photo'), validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
   try {
     const userId = signedInUser(req).id;
     
