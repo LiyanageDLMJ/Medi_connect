@@ -124,7 +124,7 @@ export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
     await auditRequest(req, { action: 'sign_in', result: 'denied', targetId: null });
-    return res.status(400).json({ message: 'Email and password are required' });
+    return res.status(401).json({ message: INVALID_LOGIN });
   }
 
   const user = await User.findOne({ email: normalizeEmail(email) }).select('+password');
@@ -163,12 +163,6 @@ export const forgotPassword = async (req: Request, res: Response) => {
   }
 
   const user = await User.findOne({ email: normalizeEmail(email) }).select('email').lean();
-  await auditRequest(req, {
-    action: 'password_reset_request',
-    result: 'success',
-    targetId: user ? String(user._id) : null,
-  });
-
   if (user) {
     const token = await createResetToken(user._id, req);
     void sendPasswordResetEmail({
@@ -177,6 +171,12 @@ export const forgotPassword = async (req: Request, res: Response) => {
       expiresInMinutes: RESET_LINK_LIFETIME_MINUTES,
     }).catch((err: unknown) => {
       console.error('Password reset email could not be sent:', err instanceof Error ? err.name : 'unknown error');
+    });
+  } else {
+    await auditRequest(req, {
+      action: 'password_reset_request',
+      result: 'success',
+      targetId: null,
     });
   }
   return res.status(200).json({ message: RESET_REQUESTED });
