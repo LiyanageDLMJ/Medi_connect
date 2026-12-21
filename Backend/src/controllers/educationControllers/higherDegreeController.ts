@@ -52,7 +52,7 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
       total,
     });
   } catch (error: any) {
-    console.error("Error fetching higher degrees:", error);
+    console.error("Error fetching higher degrees:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching higher degrees' });
   }
 };
@@ -66,7 +66,7 @@ export const getFilterOptions: AsyncRequestHandler = async (req, res, next) => {
       modes: modes.filter((mode: string) => mode),
     });
   } catch (error: any) {
-    console.error("Error fetching filter options:", error);
+    console.error("Error fetching filter options:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching filter options' });
   }
 };

@@ -31,7 +31,7 @@ export const cvPathForOwner = (storedUrl: string, ownerId: string): string | nul
 export const readCv = async (filePath: string): Promise<Buffer | null> => {
   const { data, error } = await supabase.storage.from(BUCKET).download(filePath);
   if (error || !data) {
-    console.error('CV storage read failed:', error?.message);
+    console.error('CV storage read failed:', error instanceof Error ? error.name : 'unknown error');
     return null;
   }
   return Buffer.from(await data.arrayBuffer());

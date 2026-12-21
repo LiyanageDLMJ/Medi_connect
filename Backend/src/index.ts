@@ -1,7 +1,7 @@
 import fs from 'fs';
 import http from 'http';
 import https from 'https';
-import { getConfig } from './Config/env';
+import { ConfigError, getConfig } from './Config/env';
 
 const start = async () => {
   const config = getConfig();
@@ -29,6 +29,11 @@ const start = async () => {
 };
 
 start().catch((err) => {
-  console.error('Start-up failed:', err instanceof Error ? err.message : 'unknown error');
+  const detail = err instanceof ConfigError
+    ? err.message
+    : err instanceof Error
+      ? err.name
+      : 'unknown error';
+  console.error('Start-up failed:', detail);
   process.exit(1);
 });

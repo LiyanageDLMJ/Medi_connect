@@ -25,7 +25,7 @@ exports.viewDoctorsCv = async (req: Request, res: Response) => {
         const names = users.map(user => user.yourName); // Extract yourName into an array
         res.status(200).json(names);
     } catch (error) {
-        console.error(error);
+        console.error('Doctor CV operation failed:', error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({ message: 'Server error' });
     }
 };
@@ -44,7 +44,7 @@ exports.getDoctorCv = async (req: Request, res: Response) => {
         }
         res.status(200).json(user);
     } catch (error) {
-        console.error(error);
+        console.error('Doctor CV operation failed:', error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({ message: 'Server error' });
     }
 };
@@ -130,7 +130,7 @@ export const addDoctorCv = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        console.error("Error adding Doctor CV:", error);
+        console.error("Error adding Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Failed to add Doctor CV"
         });
@@ -163,7 +163,7 @@ exports.ReplaceCv = async (req: Request, res: Response) => {
             });
         }
     } catch (error) {
-        console.error("Error replacing Doctor CV:", error);
+        console.error("Error replacing Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not updated"
         });
@@ -227,7 +227,7 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        console.error("Error getting CV by userId:", error);
+        console.error("Error getting CV by userId:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Failed to get CV data"
         });
@@ -260,7 +260,7 @@ exports.updateCv = async (req: Request, res: Response) => {
             });
         }
     } catch (error) {
-        console.error("Error updating Doctor CV:", error);
+        console.error("Error updating Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not updated"
         });
@@ -300,11 +300,11 @@ exports.deleteCv = async (req: Request, res: Response) => {
                         .remove([filePath]);
                     
                     if (deleteError) {
-                        console.error("Error deleting file from Supabase:", deleteError);
+                        console.error("Error deleting file from Supabase:", deleteError instanceof Error ? deleteError.name : 'unknown error');
                     }
                 }
             } catch (error) {
-                console.error("Error parsing Supabase URL:", error);
+                console.error("Error parsing Supabase URL:", error instanceof Error ? error.name : 'unknown error');
             }
         }
 
@@ -314,7 +314,7 @@ exports.deleteCv = async (req: Request, res: Response) => {
         });
         
     } catch (error) {
-        console.error("Error deleting Doctor CV:", error);
+        console.error("Error deleting Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not deleted"
         });

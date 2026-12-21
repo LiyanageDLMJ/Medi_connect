@@ -21,7 +21,7 @@ export const extractFilePathFromUrl = (url: string): string | null => {
     }
     return null;
   } catch (error) {
-    console.error("Error parsing Supabase URL:", error);
+    console.error("Error parsing Supabase URL:", error instanceof Error ? error.name : 'unknown error');
     return null;
   }
 };
@@ -34,13 +34,13 @@ export const deleteFileFromSupabase = async (filePath: string): Promise<boolean>
       .remove([filePath]);
     
     if (error) {
-      console.error("Error deleting file from Supabase:", error);
+      console.error("Error deleting file from Supabase:", error instanceof Error ? error.name : 'unknown error');
       return false;
     }
     
     return true;
   } catch (error) {
-    console.error("Error in deleteFileFromSupabase:", error);
+    console.error("Error in deleteFileFromSupabase:", error instanceof Error ? error.name : 'unknown error');
     return false;
   }
 };
@@ -55,13 +55,13 @@ export const checkFileExists = async (filePath: string): Promise<boolean> => {
       });
     
     if (error) {
-      console.error("Error checking file existence:", error);
+      console.error("Error checking file existence:", error instanceof Error ? error.name : 'unknown error');
       return false;
     }
     
     return data && data.length > 0;
   } catch (error) {
-    console.error("Error in checkFileExists:", error);
+    console.error("Error in checkFileExists:", error instanceof Error ? error.name : 'unknown error');
     return false;
   }
 };

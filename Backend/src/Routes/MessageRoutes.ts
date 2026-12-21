@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
     const msgs = await Message.find(filter).sort({ createdAt: 1 });
     res.json(msgs);
   } catch (err) {
-    console.error('Fetch messages error', err);
+    console.error('Fetch messages error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -43,7 +43,7 @@ router.post('/', async (req, res) => {
     );
     res.status(201).json(msg);
   } catch (err) {
-    console.error('Save message error', err);
+    console.error('Save message error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -71,7 +71,7 @@ router.delete('/:id', async (req, res) => {
     );
     res.json({ message: 'Message deleted successfully' });
   } catch (err) {
-    console.error('Delete message error:', err);
+    console.error('Delete message error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -91,7 +91,7 @@ router.delete('/', async (req, res) => {
     );
     res.json({ message: 'Chat cleared', deletedCount: result.deletedCount });
   } catch (err) {
-    console.error('Clear chat error', err);
+    console.error('Clear chat error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -113,7 +113,7 @@ router.get('/latest', async (req, res) => {
     });
     res.json(Array.from(latestMap.values()));
   } catch (err) {
-    console.error('Fetch latest messages error', err);
+    console.error('Fetch latest messages error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });

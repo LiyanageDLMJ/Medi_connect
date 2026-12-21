@@ -102,7 +102,7 @@ export const submitApplication = async (req: Request, res: Response) => {
       },
     });
   } catch (error: unknown) {
-    console.error("Error submitting application:", error);
+    console.error("Error submitting application:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({
       success: false,
       message: "An error occurred while processing your application"

@@ -50,7 +50,7 @@ export const addJobApplication = async (req: Request, res: Response) => {
     });
     
   } catch (error: any) {
-    console.error("Error in addJobApplication:", error);
+    console.error("Error in addJobApplication:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to submit application"
     });
@@ -63,7 +63,7 @@ export const getAllJobApplications = async (req: Request, res: Response) => {
     const applications = await JobApplication.find();
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Error fetching job applications:", error.message);
+    console.error("Error fetching job applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to fetch applications" });
   }
 };
@@ -80,7 +80,7 @@ export const getJobApplicationById = async (req: Request, res: Response) => {
 
     res.status(200).json(application);
   } catch (error: any) {
-    console.error("Error fetching job application:", error.message);
+    console.error("Error fetching job application:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to fetch application" });
   }
 };
@@ -101,7 +101,7 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
 
     res.status(200).json({ message: "Application deleted successfully" });
   } catch (error: any) {
-    console.error("Error deleting job application:", error.message);
+    console.error("Error deleting job application:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to delete application" });
   }
 };
@@ -115,7 +115,7 @@ export const getApplicationsByEmail = async (req: Request, res: Response) => {
     
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });
@@ -131,7 +131,7 @@ export const getUserApplications = async (req: Request, res: Response) => {
       .sort({ appliedDate: -1 });
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });

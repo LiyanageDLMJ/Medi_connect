@@ -20,7 +20,7 @@ export const searchJobs = async (req: Request, res: Response) => {
     const jobs = await Job.find(filter).limit(50);
     res.json(jobs);
   } catch (error) {
-    console.error("Server Error:", error);
+    console.error("Server Error:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Server Error' });
   }
 };
@@ -32,7 +32,7 @@ export const getAllJobs = async (req: Request, res: Response) => {
     const jobs = await Job.find().sort({ postedDate: -1 });
     res.status(200).json(jobs);
   } catch (error: any) {
-    console.error("Failed to fetch jobs:", error);
+    console.error("Failed to fetch jobs:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch jobs"
     });
@@ -44,7 +44,6 @@ export const getJobById = async (req: Request, res: Response) => {
   try {
     const { jobId } = req.params;
     
-    console.log(`Fetching job with ID: ${jobId}`);
     
     if (!jobId) {
       return res.status(400).json({ message: "Job ID is required" });
@@ -58,7 +57,7 @@ export const getJobById = async (req: Request, res: Response) => {
     
     res.status(200).json(job);
   } catch (error: any) {
-    console.error("Error fetching job details:", error);
+    console.error("Error fetching job details:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch job details"
     });

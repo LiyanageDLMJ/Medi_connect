@@ -57,7 +57,7 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
 
     res.status(201).json(savedDegree);
   } catch (error: any) {
-    console.error("Error creating degree:", error);
+    console.error("Error creating degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error creating degree' });
   }
 };
@@ -95,7 +95,7 @@ export const updateDegree: AsyncRequestHandler = async (req, res, next) => {
     );
     res.status(200).json(updatedDegree);
   } catch (error: any) {
-    console.error("Error updating degree:", error);
+    console.error("Error updating degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error updating degree' });
   }
 };
@@ -157,7 +157,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       total,
     });
   } catch (error: any) {
-    console.error("Error fetching degrees:", error);
+    console.error("Error fetching degrees:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching degrees' });
   }
 };
@@ -171,7 +171,7 @@ export const getDegreeById: AsyncRequestHandler = async (req, res, next) => {
     }
     res.status(200).json(degree);
   } catch (error: any) {
-    console.error("Error fetching degree:", error);
+    console.error("Error fetching degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching degree' });
   }
 };
@@ -191,7 +191,7 @@ export const deleteDegree: AsyncRequestHandler = async (req, res, next) => {
     );
     res.status(200).json({ message: 'Degree deleted successfully' });
   } catch (error: any) {
-    console.error("Error deleting degree:", error);
+    console.error("Error deleting degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error deleting degree' });
   }
 };
@@ -208,7 +208,7 @@ export const getFilterOptions: AsyncRequestHandler = async (req, res, next) => {
       durations: ['all', ...durations],
     });
   } catch (error: any) {
-    console.error("Error fetching filter options:", error);
+    console.error("Error fetching filter options:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching filter options' });
   }
 };

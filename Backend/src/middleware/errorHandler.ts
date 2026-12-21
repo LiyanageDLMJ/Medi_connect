@@ -8,7 +8,6 @@ export const notFound = (_req: Request, res: Response) => {
   res.status(404).json({ message: 'Not found' });
 };
 
-// Full details go to the server log only. The user gets a generic message.
 export const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
 
@@ -28,6 +27,6 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(400).json({ message: 'The request could not be read.' });
   }
 
-  console.error(`Unhandled error on ${req.method} ${req.path}:`, err);
+  console.error('Unhandled request error:', err instanceof Error ? err.name : 'unknown error');
   return res.status(500).json({ message: GENERIC_ERROR });
 };

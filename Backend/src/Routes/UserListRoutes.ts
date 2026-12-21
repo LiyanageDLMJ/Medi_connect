@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
     const users = await User.find(criteria, { _id: 1, name: 1, userType: 1, companyName: 1, photoUrl: 1 }).lean();
     res.json(users);
   } catch (err) {
-    console.error('User list error', err);
+    console.error('User list error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });

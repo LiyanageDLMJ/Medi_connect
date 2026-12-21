@@ -20,7 +20,7 @@ export const getApplications = async (req: Request, res: Response) => {
 
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });
@@ -56,7 +56,7 @@ export const markAsViewed = async (req: Request, res: Response) => {
       application
     });
   } catch (error: any) {
-    console.error('Error marking as viewed:', error);
+    console.error('Error marking as viewed:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to mark application as viewed"
     });
@@ -92,7 +92,7 @@ export const updateStatus = async (req: Request, res: Response) => {
       application
     });
   } catch (error: any) {
-    console.error('Error updating status:', error);
+    console.error('Error updating status:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to update application status"
     });

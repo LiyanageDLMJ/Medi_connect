@@ -31,7 +31,7 @@ export const createMedicalCv = async (req: Request, res: Response) => {
     );
     return res.status(201).json({ success: true, cv });
   } catch (error) {
-    console.error("Error creating Medical CV", error);
+    console.error("Error creating Medical CV:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({ message: "Server error" });
   }
 };
@@ -46,7 +46,7 @@ export const getMedicalCvByUser = async (req: Request, res: Response) => {
     if (!cv) return res.status(404).json({ message: "CV not found" });
     return res.json(cv);
   } catch (error) {
-    console.error("Error fetching Medical CV", error);
+    console.error("Error fetching Medical CV:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({ message: "Server error" });
   }
 };
@@ -65,7 +65,7 @@ export const updateMedicalCv = async (req: Request, res: Response) => {
     if (!updated) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, cv: updated });
   } catch (error) {
-    console.error("Error updating Medical CV", error);
+    console.error("Error updating Medical CV:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({ message: "Server error" });
   }
 };
@@ -84,7 +84,7 @@ export const deleteMedicalCv = async (req: Request, res: Response) => {
     if (!deleted) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, message: "CV deleted" });
   } catch (error) {
-    console.error("Error deleting Medical CV", error);
+    console.error("Error deleting Medical CV:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({ message: "Server error" });
   }
 };

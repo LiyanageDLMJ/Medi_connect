@@ -2,22 +2,25 @@
 
 The backend writes audit entries to the `MediConnect.audit_logs` collection. Create this collection before deploying: MongoDB transactions cannot create it on first write. The application stores only actor ID and role, action, target ID, result, IP address, and server-generated UTC time.
 
-## Database permissions
+## Verified Atlas configuration (21 December 2026)
 
-Use Atlas **Security → Database Access** to create custom roles and users:
+- `MediConnect.audit_logs` exists.
+- `auditWriter` has only `insert` on `MediConnect.audit_logs`.
+- `auditReviewer` has only `find` on `MediConnect.audit_logs`.
+- `mediConnectAppData` grants the application’s normal CRUD and index permissions on the enumerated non-audit collections; it does not include `audit_logs`.
+- `medi_connect_app` has only `mediConnectAppData` and `auditWriter`. A live Atlas check confirmed application reads and audit inserts succeed while audit reads, updates, and deletes are denied.
+- `audit_reviewer` has only `auditReviewer`. A live check confirmed audit reads succeed while inserts, updates, and deletes are denied.
 
-1. Create a custom `auditWriter` role with only `insert` on `MediConnect.audit_logs`.
-2. Create a custom `auditReviewer` role with only `find` on `MediConnect.audit_logs`.
-3. Give the app principal its required permissions on application collections, plus `auditWriter`. Do not leave a database-wide `readWrite` grant that also permits editing or deleting `audit_logs`; enumerate the non-audit collections when defining the app role.
-4. Give the review principal only `auditReviewer`. Do not expose an audit-log read route in the application.
-5. Test the roles using separate users: app writes succeed but reads, updates, and deletes on `audit_logs` fail; reviewer reads succeed but writes fail.
+Live checks wrote non-sensitive `permissions_verification` entries and confirmed a failed sign-in is recorded as `anonymous` with a generic client response. These entries can be shown as viva evidence. The reviewer URI is kept only in the ignored local `Backend/.env.audit-reviewer`; never commit or share its password in chat.
 
-The model also rejects updates and deletes in Mongoose. Atlas privileges are the enforcement boundary for operations that bypass the model.
+The model also rejects updates and deletes in Mongoose. Atlas privileges are the enforcement boundary for operations that bypass the model. The application’s `Backend/.env` uses the scoped app account. Do not remove or rotate the project’s other broad database users without coordinating with their owners.
 
 ## Storage alert
 
-In Atlas, open **Project → Alerts → Add Alert**. Select the project's disk/storage utilization metric, set a threshold of **80%**, and notify the project owners/on-call recipients. Verify the alert is enabled and record its name and recipient in the viva evidence.
+An enabled Atlas alert named `Disk space % used on Data Partition above 80` sends email notifications to all project users. The existing 90% alert remains enabled as an additional threshold.
 
 ## Verification
 
 Run `npm test` from `Backend`. The C-03 tests check event fields and UTC time, anonymous failed sign-ins, no sensitive request data in entries, rollback when an audit insert fails, and Mongoose edit/delete rejection. Atlas permission and alert checks must be demonstrated in the Atlas project; they cannot be verified from local tests.
+
+Saved viva evidence: [backend test output](./evidence/C-03-backend-tests-2026-12-21.txt) and [Atlas verification](./evidence/C-03-atlas-verification-2026-12-21.txt).
