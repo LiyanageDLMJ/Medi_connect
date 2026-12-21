@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import validator from "validator";
 import Degree from "../../models/Degree";
 import DegreeApplication from "../../models/DegreeApplication";
+import { auditMutation } from "../../utils/auditLog";
 
 interface ApplicationRequestBody {
   name: string;
@@ -73,15 +74,21 @@ export const submitApplication = async (req: Request, res: Response) => {
       status: "Submitted",
     };
 
-    const savedApplication = await DegreeApplication.create(applicationData);
-
-    // Update degree statistics
-    await Degree.findOneAndUpdate(
-      { courseId: degreeId },
-      {
-        $inc: { applicantsApplied: 1 },
-        $set: { updatedAt: new Date() },
-      }
+    const savedApplication = await auditMutation(
+      req,
+      { action: 'degree_application_create', targetId: String(degreeId) },
+      async (session) => {
+        const [application] = await DegreeApplication.create([applicationData], { session });
+        await Degree.findOneAndUpdate(
+          { courseId: degreeId },
+          {
+            $inc: { applicantsApplied: 1 },
+            $set: { updatedAt: new Date() },
+          },
+          { session },
+        );
+        return application;
+      },
     );
 
     return res.status(201).json({
@@ -96,11 +103,9 @@ export const submitApplication = async (req: Request, res: Response) => {
     });
   } catch (error: unknown) {
     console.error("Error submitting application:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred";
     return res.status(500).json({
       success: false,
-      message: "An error occurred while processing your application",
-      error: process.env.NODE_ENV === "development" ? errorMessage : undefined,
+      message: "An error occurred while processing your application"
     });
   }
 };

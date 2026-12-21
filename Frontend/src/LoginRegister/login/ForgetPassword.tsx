@@ -1,19 +1,39 @@
 import React, { useState } from 'react';
-import styled from 'styled-components';
 import { Link } from 'react-router-dom';
 import { InputGroup, Label, Input } from '../components/StyledFormComponents';
 import Navbar from '../components/Navbar';
+import {
+  BackToLogin, Container, ContentWrapper, Description, ErrorMessage, Form, Section, SubmitButton, SuccessMessage, Title,
+} from '../components/AuthCard';
+import { API_BASE } from '../../api/http';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Here you would typically make an API call to send reset password email
-    console.log('Reset password requested for:', email);
-    setIsSubmitted(true);
-  }
+    setError(null);
+    setIsSending(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'The request failed. Please try again.');
+      }
+      setIsSubmitted(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The request failed. Please try again.');
+    } finally {
+      setIsSending(false);
+    }
+  };
 
   return (
     <Container>
@@ -24,27 +44,29 @@ const ForgotPassword = () => {
           {!isSubmitted ? (
             <>
               <Description>
-                Enter your email address and we'll send you instructions to reset your password.
+                Enter your email address and we'll send you a link to reset your password.
               </Description>
               <Form onSubmit={handleSubmit}>
                 <InputGroup>
                   <Label>Email</Label>
                   <Input
                     type="email"
-                    placeholder=""
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                   />
                 </InputGroup>
-                <SubmitButton type="submit">
+                {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
+                <SubmitButton type="submit" disabled={isSending}>
                   Send Reset Link <span>→</span>
                 </SubmitButton>
               </Form>
             </>
           ) : (
             <SuccessMessage>
-              If an account exists with {email}, you will receive password reset instructions.
+              If an account exists with {email}, you will receive a password reset link. The link works once and
+              expires in 30 minutes.
             </SuccessMessage>
           )}
           <BackToLogin>
@@ -55,92 +77,5 @@ const ForgotPassword = () => {
     </Container>
   );
 };
-
-const Container = styled.div`
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, #E6F0FF 0%, #FFFFFF 100%);
-`;
-
-const ContentWrapper = styled.div`
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 2rem;
-`;
-
-const Section = styled.div`
-  background: white;
-  padding: 2.5rem;
-  border-radius: 10px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  width: 100%;
-  max-width: 400px;
-`;
-
-const Title = styled.h1`
-  font-size: 2rem;
-  color: #333;
-  margin-bottom: 1rem;
-`;
-
-const Description = styled.p`
-  color: #666;
-  margin-bottom: 2rem;
-  line-height: 1.5;
-`;
-
-const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-`;
-
-const SubmitButton = styled.button`
-  background: #2E5FB7;
-  color: white;
-  padding: 0.75rem;
-  border: none;
-  border-radius: 5px;
-  font-size: 1rem;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-  transition: background 0.2s;
-  
-  &:hover {
-    background: #254a8f;
-  }
-`;
-
-const SuccessMessage = styled.div`
-  background: #e8f5e9;
-  color: #2e7d32;
-  padding: 1rem;
-  border-radius: 5px;
-  margin-bottom: 1.5rem;
-  line-height: 1.5;
-`;
-
-const BackToLogin = styled.div`
-  text-align: center;
-  margin-top: 1.5rem;
-  
-  a {
-    color: #2E5FB7;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-`;
 
 export default ForgotPassword;

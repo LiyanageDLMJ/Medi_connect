@@ -129,7 +129,8 @@ export const getDoctorNameSuggestions: RequestHandler = async (req: Request, res
 export const getDoctorCvByName: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { name } = req.query;
-    if (!name || String(name).trim() === "") {
+
+    if (typeof name !== "string" || name.trim() === "") {
       res.status(400).json({ success: false, message: "name query param required" });
       return;
     }

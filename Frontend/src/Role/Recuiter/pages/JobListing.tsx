@@ -138,10 +138,8 @@ export default function JobManagement() {
     setError(null);
     try {
       const token = localStorage.getItem('token');
-      const userId = localStorage.getItem('userId');
       const headers: any = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (userId) headers['x-user-id'] = userId;
       const response = await axios.get("http://localhost:3000/JobPost/viewJobs", { headers });
       if (!response.data) {
         throw new Error('No data received');
@@ -288,7 +286,6 @@ export default function JobManagement() {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {

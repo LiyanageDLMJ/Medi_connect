@@ -34,6 +34,7 @@ auditLogSchema.pre('updateOne', rejectMutation);
 auditLogSchema.pre('updateMany', rejectMutation);
 auditLogSchema.pre('findOneAndUpdate', rejectMutation);
 auditLogSchema.pre('replaceOne', rejectMutation);
+auditLogSchema.pre('findOneAndReplace', rejectMutation);
 auditLogSchema.pre('deleteOne', rejectMutation);
 auditLogSchema.pre('deleteMany', rejectMutation);
 auditLogSchema.pre('findOneAndDelete', rejectMutation);

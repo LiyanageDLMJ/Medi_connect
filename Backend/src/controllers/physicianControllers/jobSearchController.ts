@@ -7,17 +7,21 @@ export const searchJobs = async (req: Request, res: Response) => {
     const { searchText, hospital, location, type, salary, status } = req.query;
     
     const filter: any = {};
-    if (searchText) filter.title = { $regex: searchText, $options: 'i' };
+    if (searchText) {
+      const escaped = String(searchText).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.title = { $regex: escaped, $options: 'i' };
+    }
     if (hospital) filter.hospital = hospital;
     if (location) filter.location = location;
     if (type) filter.type = type;
     if (salary) filter.salary = salary;
     if (status) filter.status = status;
 
-    const jobs = await Job.find(filter);
+    const jobs = await Job.find(filter).limit(50);
     res.json(jobs);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error });
+    console.error("Server Error:", error);
+    res.status(500).json({ message: 'Server Error' });
   }
 };
 
@@ -28,9 +32,9 @@ export const getAllJobs = async (req: Request, res: Response) => {
     const jobs = await Job.find().sort({ postedDate: -1 });
     res.status(200).json(jobs);
   } catch (error: any) {
+    console.error("Failed to fetch jobs:", error);
     res.status(500).json({ 
-      message: "Failed to fetch jobs", 
-      error: error.message 
+      message: "Failed to fetch jobs"
     });
   }
 };
@@ -56,8 +60,7 @@ export const getJobById = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error("Error fetching job details:", error);
     res.status(500).json({ 
-      message: "Failed to fetch job details", 
-      error: error.message 
+      message: "Failed to fetch job details"
     });
   }
 };

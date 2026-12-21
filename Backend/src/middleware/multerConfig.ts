@@ -3,6 +3,7 @@
 import multer from "multer";
 import fs from "fs";
 import path from "path";
+import { HttpError } from "../utils/httpError";
 
 // Create uploads directory if it doesn't exist
 const uploadDir = './uploads';
@@ -27,8 +28,7 @@ const upload = multer({
     if (file.mimetype === 'application/pdf') {
       cb(null, true);
     } else {
-      cb(null, false);
-      return cb(new Error('Only PDF files are allowed!'));
+      cb(new HttpError(400, 'Only PDF files are allowed!'));
     }
   },
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
@@ -52,7 +52,7 @@ export const imageUpload = multer({
     if (types.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files (JPEG, PNG, JPG, WebP) are allowed"));
+      cb(new HttpError(400, "Only image files (JPEG, PNG, JPG, WebP) are allowed"));
     }
   }, // Increased to 5MB to match frontend expectation
   limits: { fileSize: 20 * 1024 * 1024 } // 20MB limit

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
 import { parseTuitionFee } from '../../utils/degreeUtils';
+import { auditMutation } from '../../utils/auditLog';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -48,12 +49,16 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
     const newDegree: IDegree = new Degree(degreeData);
     
 
-    const savedDegree = await newDegree.save();
+    const savedDegree = await auditMutation(
+      req,
+      { action: 'degree_create', targetId: String(newDegree._id) },
+      (session) => newDegree.save({ session }),
+    );
 
     res.status(201).json(savedDegree);
   } catch (error: any) {
     console.error("Error creating degree:", error);
-    res.status(500).json({ message: 'Error creating degree', error: error.message });
+    res.status(500).json({ message: 'Error creating degree' });
   }
 };
 
@@ -83,11 +88,15 @@ export const updateDegree: AsyncRequestHandler = async (req, res, next) => {
       updateData.image = `/image/${req.file.filename}`;
     }
 
-    const updatedDegree = await Degree.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    const updatedDegree = await auditMutation(
+      req,
+      { action: 'degree_update', targetId: req.params.id },
+      (session) => Degree.findByIdAndUpdate(req.params.id, updateData, { new: true, session }),
+    );
     res.status(200).json(updatedDegree);
   } catch (error: any) {
     console.error("Error updating degree:", error);
-    res.status(500).json({ message: 'Error updating degree', error: error.message });
+    res.status(500).json({ message: 'Error updating degree' });
   }
 };
 
@@ -148,7 +157,8 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       total,
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Error fetching degrees', error: error.message });
+    console.error("Error fetching degrees:", error);
+    res.status(500).json({ message: 'Error fetching degrees' });
   }
 };
 
@@ -161,7 +171,8 @@ export const getDegreeById: AsyncRequestHandler = async (req, res, next) => {
     }
     res.status(200).json(degree);
   } catch (error: any) {
-    res.status(500).json({ message: 'Error fetching degree', error: error.message });
+    console.error("Error fetching degree:", error);
+    res.status(500).json({ message: 'Error fetching degree' });
   }
 };
 
@@ -173,10 +184,15 @@ export const deleteDegree: AsyncRequestHandler = async (req, res, next) => {
       return;
     }
 
-    await Degree.findByIdAndDelete(req.params.id);
+    await auditMutation(
+      req,
+      { action: 'degree_delete', targetId: req.params.id },
+      (session) => Degree.findByIdAndDelete(req.params.id, { session }),
+    );
     res.status(200).json({ message: 'Degree deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ message: 'Error deleting degree', error: error.message });
+    console.error("Error deleting degree:", error);
+    res.status(500).json({ message: 'Error deleting degree' });
   }
 };
 
@@ -192,6 +208,7 @@ export const getFilterOptions: AsyncRequestHandler = async (req, res, next) => {
       durations: ['all', ...durations],
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Error fetching filter options', error: error.message });
+    console.error("Error fetching filter options:", error);
+    res.status(500).json({ message: 'Error fetching filter options' });
   }
 };

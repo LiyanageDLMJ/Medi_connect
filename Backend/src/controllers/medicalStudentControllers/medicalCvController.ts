@@ -1,15 +1,18 @@
 import { Request, Response } from "express";
 import MedicalStudentCv from "../../models/MedicalStudentCv";
+import { signedInUser } from "../../middleware/requireAuth";
+import { auditMutation } from "../../utils/auditLog";
 
 /**
- * Create a new Medical Student CV
- * Expects body: { userId, templateId, data, pdfUrl }
+ * Create or replace the signed-in student's CV
+ * Expects body: { data }
  */
 export const createMedicalCv = async (req: Request, res: Response) => {
   try {
-    const { userId, data } = req.body;
+    const userId = signedInUser(req).id;
+    const { data } = req.body;
 
-    if (!userId || !data) {
+    if (!data) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
@@ -17,10 +20,14 @@ export const createMedicalCv = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "resumeRawUrl is required" });
     }
 
-    const cv = await MedicalStudentCv.findOneAndUpdate(
-      { userId },
-      { ...data, userId },
-      { new: true, upsert: true }
+    const cv = await auditMutation(
+      req,
+      { action: 'medical_cv_create_or_update', targetId: userId },
+      (session) => MedicalStudentCv.findOneAndUpdate(
+        { userId },
+        { ...data, userId },
+        { new: true, upsert: true, session },
+      ),
     );
     return res.status(201).json({ success: true, cv });
   } catch (error) {
@@ -50,7 +57,11 @@ export const getMedicalCvByUser = async (req: Request, res: Response) => {
 export const updateMedicalCv = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const updated = await MedicalStudentCv.findByIdAndUpdate(id, req.body, { new: true });
+    const updated = await auditMutation(
+      req,
+      { action: 'medical_cv_update', targetId: id },
+      (session) => MedicalStudentCv.findByIdAndUpdate(id, req.body, { new: true, session }),
+    );
     if (!updated) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, cv: updated });
   } catch (error) {
@@ -65,7 +76,11 @@ export const updateMedicalCv = async (req: Request, res: Response) => {
 export const deleteMedicalCv = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const deleted = await MedicalStudentCv.findByIdAndDelete(id);
+    const deleted = await auditMutation(
+      req,
+      { action: 'medical_cv_delete', targetId: id },
+      (session) => MedicalStudentCv.findByIdAndDelete(id, { session }),
+    );
     if (!deleted) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, message: "CV deleted" });
   } catch (error) {

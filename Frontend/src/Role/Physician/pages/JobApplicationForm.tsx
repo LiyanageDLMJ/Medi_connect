@@ -1,6 +1,7 @@
 import { useState, useEffect, ChangeEvent, FormEvent, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom"; // Add useParams and useNavigate
 import Sidebar from "../components/NavBar/Sidebar";
+import { fetchPrivateFile, userCvPath } from "../../../api/files";
 
 interface FormDataType {
   name: string;
@@ -49,7 +50,6 @@ export default function JobApplicationForm() {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {
@@ -99,15 +99,7 @@ export default function JobApplicationForm() {
 
             // Download and create File object from CV URL
             try {
-              console.log("Downloading CV from URL:", data.cvData.resumeRawUrl);
-              const cvResponse = await fetch(data.cvData.resumeRawUrl);
-              
-              if (!cvResponse.ok) {
-                throw new Error(`Failed to download CV: ${cvResponse.status}`);
-              }
-              
-              const cvBlob = await cvResponse.blob();
-              console.log("CV blob size:", cvBlob.size);
+              const cvBlob = await fetchPrivateFile(userCvPath(userId));
               
               // Create a File object from the blob
               const cvFile = new File([cvBlob], 'cv.pdf', { type: 'application/pdf' });
@@ -205,7 +197,6 @@ export default function JobApplicationForm() {
       submissionData.append("cv", formData.cv);
     }
     submissionData.append("jobId", jobId); // Now jobId is guaranteed to exist
-    submissionData.append("userId", localStorage.getItem("userId") || "");
 
     // Add debugging logs
     console.log("Submitting application with:");

@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFormContext } from "../../../context/FormContext";
-import { supabase } from "../../../utils/supabase";
+import { uploadCv } from "../../../api/files";
 
 import {
   Bell,
@@ -58,53 +58,6 @@ export default function UpdateCV03() {
     }
   };
 
-  const uploadToSupabase = async (file: File): Promise<string> => {
-    const fileExt = file.name.split(".").pop();
-    const fileName = `${Date.now()}-${Math.random()
-      .toString(36)
-      .substring(2)}.${fileExt}`;
-    const filePath = `medical_cvs/${fileName}`;
-
-    console.log("Starting Supabase upload...");
-    console.log("File:", file.name, "Size:", file.size);
-    console.log("Target bucket: cvdata");
-    console.log("Target path:", filePath);
-
-    try {
-      setUploadProgress(10);
-
-      // Upload to Supabase cvdata bucket
-      const { data, error } = await supabase.storage
-        .from("cvdata")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (error) {
-        console.error("Supabase storage error:", error);
-        throw new Error(`Upload failed: ${error.message}`);
-      }
-
-      console.log("Upload successful, data:", data);
-      setUploadProgress(70);
-
-      // Get the public URL from cvdata bucket
-      const { data: urlData } = supabase.storage
-        .from("cvdata")
-        .getPublicUrl(filePath);
-
-      setUploadProgress(100);
-
-      console.log("Supabase upload completed successfully!");
-      console.log("Public URL:", urlData.publicUrl);
-      return urlData.publicUrl;
-    } catch (error) {
-      console.error("Supabase upload failed:", error);
-      throw error;
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -121,23 +74,17 @@ export default function UpdateCV03() {
       setIsUploading(true);
       setUploadProgress(0);
 
-      console.log("Uploading to Supabase cvdata bucket...");
-      // Upload to Supabase ONLY
-      const supabaseUrl = await uploadToSupabase(resumeFile);
+      // Upload the CV to private storage through the backend
+      setUploadProgress(10);
+      const resumeRawUrl = await uploadCv(resumeFile);
+      setUploadProgress(100);
 
-      console.log("File uploaded successfully, URL:", supabaseUrl);
-
-      // Get userId from localStorage
-      const userId = localStorage.getItem("userId");
-
-      // Prepare payload with Supabase URL and userId
       const payload = {
         ...formData,
-        resumeRawUrl: supabaseUrl, // This should be the Supabase URL
+        resumeRawUrl,
         jobTitle: formData.jobTitle,
         hospitalInstitution: formData.hospitalInstitution,
         employmentPeriod: formData.employmentPeriod,
-        userId: userId // Add userId to the payload
       };
 
       console.log("Sending payload to backend:", payload);
@@ -333,7 +280,7 @@ export default function UpdateCV03() {
                       {isUploading && (
                         <div className="mt-2">
                           <div className="flex justify-between text-xs text-gray-600 mb-1">
-                            <span>Uploading to Supabase...</span>
+                            <span>Uploading CV...</span>
                             <span>{uploadProgress}%</span>
                           </div>
                           <div className="w-full bg-gray-200 rounded-full h-2">

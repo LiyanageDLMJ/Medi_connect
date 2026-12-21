@@ -1,14 +1,13 @@
 import { Request, Response } from 'express';
 import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
+import { signedInUser } from '../../middleware/requireAuth';
+import { auditMutation } from '../../utils/auditLog';
 
 // Get all job applications
 export const getApplications = async (req: Request, res: Response) => {
   try {
-    const recruiterId = req.headers['x-user-id'];
-    if (!recruiterId) {
-      return res.status(401).json({ message: "Unauthorized: recruiter id missing" });
-    }
+    const recruiterId = signedInUser(req).id;
 
     // Find all jobs posted by this recruiter
     const jobs = await Job.find({ recruiterId });
@@ -21,9 +20,9 @@ export const getApplications = async (req: Request, res: Response) => {
 
     res.status(200).json(applications);
   } catch (error: any) {
+    console.error("Failed to fetch applications:", error);
     res.status(500).json({ 
-      message: "Failed to fetch applications", 
-      error: error.message 
+      message: "Failed to fetch applications"
     });
   }
 };
@@ -32,16 +31,20 @@ export const getApplications = async (req: Request, res: Response) => {
 export const markAsViewed = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { recruiterId } = req.body;
+    const recruiterId = signedInUser(req).id;
 
-    const application = await JobApplication.findByIdAndUpdate(
-      id,
-      {
-        viewedByRecruiter: true,
-        viewedAt: new Date(),
-        recruiterId: recruiterId,
-      },
-      { new: true }
+    const application = await auditMutation(
+      req,
+      { action: 'application_viewed', targetId: id },
+      (session) => JobApplication.findByIdAndUpdate(
+        id,
+        {
+          viewedByRecruiter: true,
+          viewedAt: new Date(),
+          recruiterId,
+        },
+        { new: true, session },
+      ),
     );
 
     if (!application) {
@@ -55,8 +58,7 @@ export const markAsViewed = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error marking as viewed:', error);
     res.status(500).json({ 
-      message: "Failed to mark application as viewed", 
-      error: error.message 
+      message: "Failed to mark application as viewed"
     });
   }
 };
@@ -67,17 +69,19 @@ export const updateStatus = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { status, recruiterFeedback } = req.body;
 
-    console.log('Updating application:', id, 'with status:', status);
-
-    const application = await JobApplication.findByIdAndUpdate(
-      id,
-      {
-        status,
-        recruiterFeedback: recruiterFeedback || '',
-        lastUpdate: new Date(),
-      },
-      { new: true }
-    ).populate('jobId', 'title hospitalName location');
+    const application = await auditMutation(
+      req,
+      { action: 'application_status_update', targetId: id },
+      async (session) => JobApplication.findByIdAndUpdate(
+        id,
+        {
+          status,
+          recruiterFeedback: recruiterFeedback || '',
+          lastUpdate: new Date(),
+        },
+        { new: true, session },
+      ).populate('jobId', 'title hospitalName location'),
+    );
 
     if (!application) {
       return res.status(404).json({ message: "Application not found" });
@@ -90,21 +94,7 @@ export const updateStatus = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error updating status:', error);
     res.status(500).json({ 
-      message: "Failed to update application status", 
-      error: error.message 
+      message: "Failed to update application status"
     });
   }
-};
-
-export const getApplicationsForRecruiter = async (req: Request, res: Response) => {
-  const recruiterId = req.query.recruiterId; // or from req.user if using auth middleware
-  if (!recruiterId) return res.status(400).json({ message: "Recruiter ID required" });
-
-  // Find jobs posted by this recruiter
-  const jobs = await Job.find({ recruiter: recruiterId }).select('_id');
-  const jobIds = jobs.map(j => j._id);
-
-  // Find applications for those jobs
-  const applications = await JobApplication.find({ jobId: { $in: jobIds } }).populate('userId');
-  res.json({ data: applications });
 };

@@ -1,59 +1,129 @@
-import { Server } from "socket.io";
-import { Server as HttpServer } from "http";
+import { Server, Socket } from "socket.io";
+import { Server as HttpServer } from "node:http";
+import { getConfig } from "./Config/env";
 import Message from './models/MessageModel';
+import { AuthUser, verifySessionToken } from "./services/sessionToken";
+import { withAuditTransaction, writeAuditEvent } from "./utils/auditLog";
 
-// Mapping users to their socket IDs for private messaging
-const userSocketMap: { [userId: string]: string } = {};
+export const UNAUTHORIZED = 'unauthorized';
 
-// Attach Socket.IO to an existing HTTP server (created in index.ts)
-export const attachSocket = (httpServer: HttpServer) => {
+interface SessionData {
+  user: AuthUser;
+}
+
+type MessageAck = (reply: { ok: boolean; message?: string }) => void;
+
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
+const roomOf = (userId: string) => `user:${userId}`;
+const sessionUser = (socket: Socket): AuthUser => (socket.data as SessionData).user;
+const textOrUndefined = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+const authenticate = (socket: Socket, next: (err?: Error) => void) => {
+  const session = verifySessionToken(socket.handshake.auth?.token);
+  if (!session) {
+    void writeAuditEvent({
+      actorId: 'anonymous',
+      actorRole: 'anonymous',
+      action: 'socket_authentication',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    }).then(() => next(new Error(UNAUTHORIZED)), () => next(new Error(UNAUTHORIZED)));
+    return;
+  }
+  (socket.data as SessionData).user = session.user;
+  const expiryTimer = setTimeout(() => socket.disconnect(true), session.expiresAtMs - Date.now());
+  socket.once('disconnect', () => clearTimeout(expiryTimer));
+  next();
+};
+
+const sendMessage = async (io: Server, socket: Socket, payload: unknown, ack: MessageAck) => {
+  const sender = sessionUser(socket);
+  if (typeof payload !== 'object' || payload === null) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
+    ack({ ok: false, message: 'The message could not be sent.' });
+    return;
+  }
+  const { to, from, message, fileUrl, fileType } = payload as Record<string, unknown>;
+  if (from !== undefined && from !== sender.id) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: typeof to === 'string' && OBJECT_ID.test(to) ? to : null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
+    ack({ ok: false, message: 'You can only send messages as yourself.' });
+    return;
+  }
+  if (typeof to !== 'string' || !OBJECT_ID.test(to)) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
+    ack({ ok: false, message: 'The message could not be sent.' });
+    return;
+  }
+
+  const saved = await withAuditTransaction({
+    actorId: sender.id,
+    actorRole: sender.userType,
+    action: 'message_send',
+    targetId: to,
+    result: 'success',
+    ipAddress: socket.handshake.address || 'unknown',
+  }, async (session) => {
+    const [created] = await Message.create([{
+      senderId: sender.id,
+      receiverId: to,
+      content: textOrUndefined(message),
+      fileUrl: textOrUndefined(fileUrl),
+      fileType: textOrUndefined(fileType),
+    }], { session });
+    return created;
+  });
+  io.to(roomOf(to)).to(roomOf(sender.id)).emit("receive_message", {
+    _id: saved._id,
+    from: sender.id,
+    to,
+    message: saved.content,
+    fileUrl: saved.fileUrl,
+    fileType: saved.fileType,
+    userType: sender.userType,
+    createdAt: saved.createdAt,
+  });
+  ack({ ok: true });
+};
+
+export const attachSocket = (httpServer: HttpServer): Server => {
   const io = new Server(httpServer, {
-    cors: {
-      origin: ["http://localhost:5173"],
-      credentials: true,
-    },
+    cors: { origin: [getConfig().frontendUrl] },
   });
 
+  io.use(authenticate);
 
-
-io.on("connection", (socket) => {
-  // Register user with their userId
-  socket.on("register", (userId: string) => {
-    userSocketMap[userId] = socket.id;
+  io.on("connection", (socket) => {
+    socket.join(roomOf(sessionUser(socket).id));
+    socket.on("send_message", (payload: unknown, ack?: unknown) => {
+      const reply: MessageAck = typeof ack === 'function' ? (ack as MessageAck) : () => undefined;
+      sendMessage(io, socket, payload, reply).catch((err: unknown) => {
+        console.error('Socket message could not be saved:', err instanceof Error ? err.name : 'unknown error');
+        reply({ ok: false, message: 'The message could not be sent.' });
+      });
+    });
   });
 
-  // Handle sending messages
-  socket.on("send_message", async (data) => {
-    const { to, from, message, fileUrl, fileType, userType } = data;
-    const targetSocketId = userSocketMap[to];
-    const senderSocketId = userSocketMap[from];
-    try {
-      // Persist message and get the saved message with _id
-      const savedMsg = await Message.create({ senderId: from, receiverId: to, content: message, fileUrl, fileType });
-      
-      // Emit to receiver
-      if (targetSocketId) {
-        io.to(targetSocketId).emit("receive_message", { _id: savedMsg._id, from, to, message, fileUrl, fileType, userType, createdAt: savedMsg.createdAt });
-      }
-      
-      // Also emit to sender for confirmation and conversation list update
-      if (senderSocketId) {
-        io.to(senderSocketId).emit("receive_message", { _id: savedMsg._id, from, to, message, fileUrl, fileType, userType, createdAt: savedMsg.createdAt });
-      }
-    } catch (err) {
-      console.error('Socket message save error', err);
-    }
-  });
-
-  // Disconnect
-  socket.on("disconnect", () => {
-    for (const userId in userSocketMap) {
-      if (userSocketMap[userId] === socket.id) {
-        delete userSocketMap[userId];
-        break;
-      }
-    }
-  });
-});
-
-}; // end of attachSocket
+  return io;
+};

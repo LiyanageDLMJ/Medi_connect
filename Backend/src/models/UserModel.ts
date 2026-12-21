@@ -1,5 +1,11 @@
 import mongoose from 'mongoose';
 
+export const USER_TYPES = ['Doctor', 'MedicalStudent', 'Recruiter', 'EducationalInstitute'] as const;
+export type UserType = (typeof USER_TYPES)[number];
+
+export const isUserType = (value: unknown): value is UserType =>
+  typeof value === 'string' && (USER_TYPES as readonly string[]).includes(value);
+
 const userSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -33,12 +39,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Password is required'],
     minlength: [6, 'Password must be at least 6 characters long'],
+    select: false, // C-04: queries must ask for this field by name
   },
   userType: {
     type: String,
     required: [true, 'User type is required'],
     enum: {
-      values: ['Doctor', 'MedicalStudent', 'Recruiter', 'EducationalInstitute'],
+      values: [...USER_TYPES],
       message: '{VALUE} is not a valid user type',
     },
   },
@@ -67,10 +74,12 @@ const userSchema = new mongoose.Schema({
   resetPasswordToken: {
     type: String,
     default: '',
+    select: false,
   },
   resetPasswordExpires: {
     type: Date,
     default: null,
+    select: false,
   },
 }, { 
   timestamps: true,

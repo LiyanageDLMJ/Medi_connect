@@ -143,7 +143,7 @@ const MessageBox: React.FC = () => {
   // Fetch message history when peer changes
   useEffect(() => {
     if (!selectedUserId || !currentUserId) return;
-    fetch(`${API_BASE}/messages?user1=${currentUserId}&user2=${selectedUserId}`)
+    fetch(`${API_BASE}/messages?user2=${encodeURIComponent(selectedUserId)}`)
       .then(res => res.json())
       .then((data: any[]) => {
         const history: Message[] = data.map(m => ({
@@ -240,7 +240,7 @@ const MessageBox: React.FC = () => {
   // Socket setup
   useEffect(() => {
     if (!currentUserId) return;
-    initiateSocket(currentUserId);
+    initiateSocket();
     const socket = getSocket();
     if (!socket) return;
     socket.on('receive_message', async (data: any) => {
@@ -309,7 +309,7 @@ const MessageBox: React.FC = () => {
   // New: Store latest messages for chat list sorting
   useEffect(() => {
     if (!currentUserId) return;
-    fetch(`${API_BASE}/messages/latest?user1=${currentUserId}`)
+    fetch(`${API_BASE}/messages/latest`)
       .then(res => res.json())
       .then((data: any[]) => {
         const latest: Message[] = data.map(m => ({
@@ -358,7 +358,7 @@ const MessageBox: React.FC = () => {
   // Helper to refresh latest messages for chat list
   const refreshLatestMessages = () => {
     if (!currentUserId) return;
-    fetch(`${API_BASE}/messages/latest?user1=${currentUserId}`)
+    fetch(`${API_BASE}/messages/latest`)
       .then(res => res.json())
       .then((data: any[]) => {
         const latest: Message[] = data.map(m => ({
@@ -430,11 +430,13 @@ const MessageBox: React.FC = () => {
       // Send message through socket only (removes duplicate database saves)
       socket.emit('send_message', {
         to: selectedUserId,
-        from: currentUserId,
         message: text,
         fileUrl: file?.url,
         fileType: file?.type,
-        userType: users.find(u => u.id === currentUserId)?.userType || localStorage.getItem('userType') || '',
+      }, (reply?: { ok: boolean; message?: string }) => {
+        if (reply?.ok) return;
+        setMessages(prev => prev.filter(m => m.id !== tempMessage.id));
+        showToastMessage(reply?.message || 'Failed to send message. Please try again.');
       });
       
       // Add a small delay to ensure backend has processed the message before refreshing
@@ -598,7 +600,7 @@ const MessageBox: React.FC = () => {
     setShowClearModal(false);
     if (!currentUserId || !selectedUserId) return;
     try {
-      const res = await fetch(`${API_BASE}/messages?user1=${currentUserId}&user2=${selectedUserId}`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/messages?user2=${encodeURIComponent(selectedUserId)}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to clear chat');
       setMessages(prev => prev.filter(m =>
         !((m.senderId === currentUserId && m.receiverId === selectedUserId) ||

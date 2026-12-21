@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Sidebar from "../components/NavBar/Sidebar";
+import { applicationCvPath, downloadPrivateFile } from '../../../api/files';
 import { FaDownload, FaSearch, FaEdit, FaEye } from 'react-icons/fa';
 
 interface Application {
@@ -58,7 +59,6 @@ const ViewCandidates = () => {
         const res = await fetch('http://localhost:3000/profile', {
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-user-id': userId,
           },
         });
         if (res.ok) {
@@ -75,10 +75,8 @@ const ViewCandidates = () => {
   const fetchApplications = async () => {
     try {
       const token = localStorage.getItem('token');
-      const userId = localStorage.getItem('userId');
       const headers: any = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (userId) headers['x-user-id'] = userId;
       const response = await axios.get('http://localhost:3000/jobApplicationControl/getApplications', { headers });
       setApplications(response.data);
       setError(null);
@@ -141,15 +139,8 @@ const ViewCandidates = () => {
       return;
     }
 
-    const cvUrl = `http://localhost:3000/${application.cv}`;
-    
-    // Try to open the CV in a new tab
-    const newWindow = window.open(cvUrl, '_blank');
-    
-    if (!newWindow) {
-      // If popup is blocked, show an alert with the URL
-      alert(`CV URL: ${cvUrl}\n\nIf the CV doesn't open automatically, please copy and paste this URL into your browser.`);
-    }
+    downloadPrivateFile(applicationCvPath(application._id), `${application.name}_CV.pdf`)
+      .catch((err) => alert(err.message));
   };
 
   const handleUpdateStatus = async () => {

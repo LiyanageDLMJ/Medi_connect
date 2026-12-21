@@ -111,19 +111,14 @@ const DegreeSchema: Schema = new Schema(
 );
 
 // Middleware to auto-increment courseId without changing DB
-DegreeSchema.pre("save", async function (next) {
+DegreeSchema.pre("save", async function () {
   if (this.isNew) {
-    try {
-      const lastDegree = await (this.constructor as mongoose.Model<IDegree>)
-        .findOne()
-        .sort({ courseId: -1 });
+    const lastDegree = await (this.constructor as mongoose.Model<IDegree>)
+      .findOne()
+      .sort({ courseId: -1 });
 
-      this.courseId = lastDegree ? lastDegree.courseId + 1 : 1;
-    } catch (error) {
-      return next(error as Error);
-    }
+    this.courseId = lastDegree ? lastDegree.courseId + 1 : 1;
   }
-  next();
 });
 
 // Use the 'EducationalInstitution' database
