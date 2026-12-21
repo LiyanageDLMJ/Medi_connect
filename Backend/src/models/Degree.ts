@@ -6,6 +6,7 @@ export interface IDegree extends Document {
   courseId: number;
   degreeName: string;
   institution: string;
+  instituteId?: string;
   status: string;
   mode: string;
   applicationDeadline: Date;
@@ -38,6 +39,11 @@ const DegreeSchema: Schema = new Schema(
       type: String,
       required: [true, "Institution is required"],
       trim: true,
+    },
+    instituteId: {
+      type: String,
+      required: false,
+      index: true,
     },
     status: {
       type: String,

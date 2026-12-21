@@ -1,9 +1,11 @@
 import { Request, Response, RequestHandler } from "express";
 import DegreeApplication from "../../models/DegreeApplication";
 import Degree from "../../models/Degree";
+import { signedInUser } from "../../middleware/requireAuth";
 
 export const viewDegreeApplications: RequestHandler = async (req: Request, res: Response) => {
   try {
+    const instituteId = signedInUser(req).id;
     const { 
       status, 
       fromDate, 
@@ -12,8 +14,14 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       search 
     } = req.query;
 
+    // Scope strictly to degrees owned by this educational institute (TM-06-03)
+    const ownedDegrees = await Degree.find({ instituteId }).select('courseId degreeName');
+    const ownedCourseIds = ownedDegrees.map(d => d.courseId);
+
     // Build filter object
-    const filter: any = {};
+    const filter: any = {
+      degreeId: { $in: ownedCourseIds },
+    };
 
     // Status filter
     if (status) {
@@ -31,24 +39,21 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       }
     }
 
-    // Degree program filter
+    // Degree program filter (must stay within owned degrees)
     if (degreeId) {
-      filter.degreeId = Number(degreeId);
+      const requestedId = Number(degreeId);
+      filter.degreeId = ownedCourseIds.includes(requestedId) ? requestedId : -1;
     }
 
     // Search filter (name, email, or degree name)
     if (search) {
       const searchRegex = new RegExp(search as string, 'i');
-      const degrees = await Degree.find({
-        $or: [
-          { degreeName: searchRegex }
-        ]
-      }).select('courseId');
+      const matchingDegrees = ownedDegrees.filter(d => searchRegex.test(d.degreeName));
 
       filter.$or = [
         { name: searchRegex },
         { email: searchRegex },
-        { degreeId: { $in: degrees.map(d => d.courseId) } }
+        { degreeId: { $in: matchingDegrees.map(d => d.courseId) } }
       ];
     }
 
@@ -74,15 +79,14 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       appliedDate: app.submissionDate.toISOString().split("T")[0],
     }));
 
-    // Get available filters for frontend
-    const statuses = await DegreeApplication.distinct('status');
-    const degrees = await Degree.find().select('courseId degreeName');
+    // Get available filters scoped to this institute's degrees
+    const statuses = await DegreeApplication.distinct('status', { degreeId: { $in: ownedCourseIds } });
 
     res.status(200).json({
       applications: transformedApplications,
       filters: {
         statuses,
-        degrees: degrees.map(d => ({
+        degrees: ownedDegrees.map(d => ({
           id: d.courseId,
           name: d.degreeName
         }))

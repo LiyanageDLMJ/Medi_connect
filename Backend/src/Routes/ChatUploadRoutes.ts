@@ -4,6 +4,7 @@ import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { AuthenticatedRequest, requireAuth } from '../middleware/requireAuth';
+import { ALL_ROLES, requireRole } from '../middleware/requireRole';
 import { HttpError } from '../utils/httpError';
 import { CHAT_FILE_PREFIX, UPLOAD_ROOT } from './FileRoutes';
 
@@ -38,7 +39,7 @@ const upload = multer({
 
 // Chat files stay in private storage. FileRoutes serves them to the two
 // people in the conversation only.
-router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
+router.post('/upload', requireAuth, requireRole(...ALL_ROLES), upload.single('file'), (req, res) => {
   if (!req.file) {
     res.status(400).json({ message: 'File missing' });
     return;

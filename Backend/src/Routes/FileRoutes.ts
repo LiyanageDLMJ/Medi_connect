@@ -7,6 +7,7 @@ import CvDoctorUpdate from '../models/CvUpdate';
 import JobApplication from '../models/JobApplication';
 import MedicalStudentCv from '../models/MedicalStudentCv';
 import { AuthenticatedRequest, AuthUser, requireAuth } from '../middleware/requireAuth';
+import { ALL_ROLES, CANDIDATE_ROLES, requireRole } from '../middleware/requireRole';
 import { canReadApplicationCv, canReadChatFile, canReadUserCv } from '../services/fileAccess';
 import { cvPathForOwner, readCv, saveCv } from '../services/cvStorage';
 import { HttpError } from '../utils/httpError';
@@ -17,7 +18,7 @@ import { HttpError } from '../utils/httpError';
  */
 
 const router = express.Router();
-router.use(requireAuth);
+router.use(requireAuth, requireRole(...ALL_ROLES));
 
 export const UPLOAD_ROOT = path.resolve(__dirname, '../../uploads');
 export const CHAT_FILE_PREFIX = '/files/chat/';
@@ -57,6 +58,7 @@ const cvUpload = multer({
 // Upload a CV to private storage
 router.post(
   '/cv',
+  requireRole(...CANDIDATE_ROLES),
   cvUpload.single('cv'),
   handle(async (req, res) => {
     if (!req.file) throw new HttpError(400, 'A CV file is required.');

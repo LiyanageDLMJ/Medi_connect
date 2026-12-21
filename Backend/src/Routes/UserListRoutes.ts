@@ -1,7 +1,9 @@
 import express from 'express';
 import User from '../models/UserModel';
+import { ALL_ROLES, requireRole } from '../middleware/requireRole';
 
 const router = express.Router();
+router.use(requireRole(...ALL_ROLES));
 
 // GET /users?search=&userType=
 router.get('/', async (req, res) => {

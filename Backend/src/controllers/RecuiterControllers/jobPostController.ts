@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import JobPost from "../../models/Job";
 import { signedInUser } from "../../middleware/requireAuth";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
 
 
 
@@ -33,19 +35,30 @@ export const addJob = async (req: Request, res: Response) => {
   }
 };
 
-// Update a job post
+// Update a job post (owning recruiter only)
 export const updateJob = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
-    const updatedJob = await JobPost.findOneAndUpdate(
-      { jobId: id }, // Find by jobId instead of _id
-      req.body,
-      { new: true }
-    );
-    
-    if (!updatedJob) {
+    const existing = await JobPost.findOne({ jobId: id });
+
+    if (!existing) {
       return res.status(404).json({ message: "Job not found" });
     }
+    if (!isRecordOwner(existing.recruiterId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
+
+    const updateData = { ...req.body };
+    delete updateData.recruiterId;
+    delete updateData.jobId;
+    delete updateData._id;
+
+    const updatedJob = await JobPost.findOneAndUpdate(
+      { _id: existing._id, recruiterId: user.id },
+      updateData,
+      { new: true }
+    );
     
     res.status(200).json({ message: "Job updated successfully", job: updatedJob });
   } catch (error: any) {
@@ -54,16 +67,21 @@ export const updateJob = async (req: Request, res: Response) => {
   }
 };
 
-// Delete a job post
+// Delete a job post (owning recruiter only)
 export const deleteJob = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
-    const deletedJob = await JobPost.findByIdAndDelete(id);
+    const existing = await JobPost.findById(id);
 
-    if (!deletedJob) {
+    if (!existing) {
       return res.status(404).json({ message: "Job not found" });
     }
+    if (!isRecordOwner(existing.recruiterId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
+    await JobPost.findByIdAndDelete(id);
     res.status(200).json({ message: "Job deleted successfully" });
   } catch (error: any) {
     console.error("Failed to delete job:", error);
