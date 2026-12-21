@@ -7,6 +7,7 @@ import {
   validateQuery,
   validateUploadedFileContent,
   validateStorageUrlFileContent,
+  stripSensitiveProfileFields,
 } from '../src/middleware/c02Validation';
 import { applicationStatusSchema, jobSearchSchema, profileUpdateSchema } from '../src/validation/c02Schemas';
 
@@ -44,6 +45,16 @@ describe('C-02 input validation', () => {
     const next = jest.fn();
 
     validateBody(profileUpdateSchema)(req as any, res as any, next);
+
+    expect(req.body).toEqual({ name: 'User' });
+    expect(next).toHaveBeenCalled();
+  });
+
+  test('strips sensitive profile fields before strict validation', () => {
+    const req = { body: { name: 'User', password: 'changed' } };
+    const next = jest.fn();
+
+    stripSensitiveProfileFields(req as any, {} as any, next);
 
     expect(req.body).toEqual({ name: 'User' });
     expect(next).toHaveBeenCalled();

@@ -25,6 +25,15 @@ export const validateBody = (schema: ZodSchema) =>
     next();
   };
 
+export const stripSensitiveProfileFields = (req: Request, _res: Response, next: NextFunction) => {
+  if (req.body && typeof req.body === "object" && !Array.isArray(req.body)) {
+    delete req.body.password;
+    delete req.body.resetToken;
+    delete req.body.resetTokenExpires;
+  }
+  next();
+};
+
 export const validateQuery = (schema: ZodSchema) =>
   (req: Request, res: Response, next: NextFunction) => {
     const parsed = schema.safeParse(req.query);
