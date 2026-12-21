@@ -1,5 +1,6 @@
 import express, { Request, Response } from "express";
 import upload from "../../middleware/multerConfig"; // Import multer configuration
+import { uploadLimiter } from "../../middleware/rateLimiters";
 import {
   addJobApplication,
   getAllJobApplications,
@@ -13,7 +14,7 @@ import {
 const router = express.Router();
 
 // Route to add a new job application with file upload
-router.post("/addApplication", upload.single("cv"), addJobApplication as express.RequestHandler);
+router.post("/addApplication", uploadLimiter, upload.single("cv"), addJobApplication as express.RequestHandler);
 
 // Route to get all job applications
 router.get("/getApplications", getAllJobApplications);

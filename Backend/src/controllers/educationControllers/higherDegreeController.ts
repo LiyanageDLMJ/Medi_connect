@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
 import { parseTuitionFee } from '../../utils/degreeUtils';
+import { HttpError } from '../../utils/httpError';
+import { parsePagination, parseSearchTerm } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -16,21 +18,24 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
 
     const query: any = {};
 
-    if (searchText) {
-      query.degreeName = { $regex: searchText, $options: 'i' };
+    const safeSearchText = parseSearchTerm(searchText);
+    if (safeSearchText) {
+      query.degreeName = { $regex: safeSearchText, $options: 'i' };
     }
-    if (institution) {
-      query.institution = { $regex: institution, $options: 'i' };
+    const safeInstitution = parseSearchTerm(institution);
+    if (safeInstitution) {
+      query.institution = { $regex: safeInstitution, $options: 'i' };
     }
-    if (duration) {
-      query.duration = { $regex: duration, $options: 'i' };
+    const safeDuration = parseSearchTerm(duration);
+    if (safeDuration) {
+      query.duration = { $regex: safeDuration, $options: 'i' };
     }
     if (mode) {
       query.mode = mode;
     }
 
     if (tuitionFee) {
-      const degrees = await Degree.find();
+      const degrees = await Degree.find().select('_id tuitionFee').lean();
       query._id = {
         $in: degrees
           .filter((degree) => {
@@ -44,14 +49,19 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
       };
     }
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const total = await Degree.countDocuments(query);
-    const degrees = await Degree.find(query);
+    const degrees = await Degree.find(query).skip(skip).limit(limit);
 
     res.status(200).json({
       degrees,
       total,
     });
   } catch (error: any) {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ message: error.message });
+      return;
+    }
     console.error("Error fetching higher degrees:", error);
     res.status(500).json({ message: 'Error fetching higher degrees' });
   }

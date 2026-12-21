@@ -1,6 +1,8 @@
 import { Request, Response, RequestHandler } from "express";
 import DegreeApplication from "../../models/DegreeApplication";
 import Degree from "../../models/Degree";
+import { HttpError } from "../../utils/httpError";
+import { MAX_PAGE_LIMIT, parsePagination, parseSearchTerm } from "../../utils/queryGuards";
 
 export const viewDegreeApplications: RequestHandler = async (req: Request, res: Response) => {
   try {
@@ -37,24 +39,26 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
     }
 
     // Search filter (name, email, or degree name)
-    if (search) {
-      const searchRegex = new RegExp(search as string, 'i');
-      const degrees = await Degree.find({
-        $or: [
-          { degreeName: searchRegex }
-        ]
-      }).select('courseId');
+    const safeSearch = parseSearchTerm(search);
+    if (safeSearch) {
+      const regexFilter = { $regex: safeSearch, $options: 'i' };
+      const degrees = await Degree.find({ degreeName: regexFilter })
+        .select('courseId')
+        .limit(MAX_PAGE_LIMIT);
 
       filter.$or = [
-        { name: searchRegex },
-        { email: searchRegex },
+        { name: regexFilter },
+        { email: regexFilter },
         { degreeId: { $in: degrees.map(d => d.courseId) } }
       ];
     }
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Fetch applications with filters
     const applications = await DegreeApplication.find(filter)
       .sort({ submissionDate: -1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
 
     // Transform data
@@ -76,7 +80,7 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
 
     // Get available filters for frontend
     const statuses = await DegreeApplication.distinct('status');
-    const degrees = await Degree.find().select('courseId degreeName');
+    const degrees = await Degree.find().select('courseId degreeName').limit(MAX_PAGE_LIMIT);
 
     res.status(200).json({
       applications: transformedApplications,
@@ -89,6 +93,10 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       }
     });
   } catch (error: unknown) {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ message: error.message });
+      return;
+    }
     console.error("Error fetching applications:", error);
     res.status(500).json({
       success: false,

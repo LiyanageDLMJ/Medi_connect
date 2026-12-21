@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import CvDoctorUpdate from "../../models/CvUpdate";
 import { Types } from "mongoose";
+import { parsePagination, parseSearchTerm } from "../../utils/queryGuards";
 
 // Helper – return same URL object for view/download
 // For Supabase we simply return the raw file URL
@@ -19,32 +20,36 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
       name,
       currentLocation,
       experience,
-      page = 1,
-      limit = 100,
     } = req.query as Record<string, any>;
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
 
     const filter: Record<string, any> = {};
 
     if (specialty && specialty !== "All Specialties") {
-      filter.specialization = { $regex: specialty, $options: "i" };
+      const safeSpecialty = parseSearchTerm(specialty);
+      if (safeSpecialty) filter.specialization = { $regex: safeSpecialty, $options: "i" };
     }
     if (graduationYear && graduationYear !== "All Years") {
       // Handle both string and numeric year formats
       if (typeof graduationYear === 'string' && !isNaN(Number(graduationYear))) {
         filter.graduationDate = graduationYear;
       } else {
-        filter.graduationDate = { $regex: graduationYear, $options: "i" };
+        const safeYear = parseSearchTerm(graduationYear);
+        if (safeYear) filter.graduationDate = { $regex: safeYear, $options: "i" };
       }
     }
-    if (name) filter.yourName = { $regex: name, $options: "i" };
-    if (currentLocation) filter.currentLocation = { $regex: currentLocation, $options: "i" };
-    if (experience) filter.experience = { $regex: experience, $options: "i" };
+    const safeName = parseSearchTerm(name);
+    if (safeName) filter.yourName = { $regex: safeName, $options: "i" };
+    const safeLocation = parseSearchTerm(currentLocation);
+    if (safeLocation) filter.currentLocation = { $regex: safeLocation, $options: "i" };
+    const safeExperience = parseSearchTerm(experience);
+    if (safeExperience) filter.experience = { $regex: safeExperience, $options: "i" };
 
     console.log('Filter being applied:', filter); // Debug log
 
     const docs = await CvDoctorUpdate.find(filter)
-      .limit(Number(limit))
-      .skip((Number(page) - 1) * Number(limit))
+      .limit(limit)
+      .skip(skip)
       .sort({ createdAt: -1 })
       .lean();
 
@@ -93,8 +98,8 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
       success: true,
       data: enhancedDocs,
       pagination: {
-        current: Number(page),
-        pages: Math.ceil(total / Number(limit)),
+        current: page,
+        pages: Math.ceil(total / limit),
         total,
       },
     });
@@ -112,11 +117,12 @@ const YEAR_FIELD = "graduationDate";
 export const getDoctorNameSuggestions: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { name } = req.query;
-    if (!name || String(name).trim() === "") {
+    const safeName = parseSearchTerm(name);
+    if (!safeName) {
       res.json([]);
       return;
     }
-    const docs = await CvDoctorUpdate.find({ yourName: { $regex: name as string, $options: "i" } })
+    const docs = await CvDoctorUpdate.find({ yourName: { $regex: safeName, $options: "i" } })
       .select("yourName")
       .limit(10)
       .sort({ yourName: 1 });
@@ -159,8 +165,16 @@ export const getDoctorCvByName: RequestHandler = async (req: Request, res: Respo
 export const getCandidatesBySpecialty: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { specialty } = req.params;
-    const docs = await CvDoctorUpdate.find({ [SPECIALTY_FIELD]: { $regex: specialty, $options: "i" } })
+    const safeSpecialty = parseSearchTerm(specialty);
+    if (!safeSpecialty) {
+      res.status(400).json({ success: false, message: "specialty parameter required" });
+      return;
+    }
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const docs = await CvDoctorUpdate.find({ [SPECIALTY_FIELD]: { $regex: safeSpecialty, $options: "i" } })
       .sort({ [YEAR_FIELD]: -1, yourName: 1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
 
     const enhancedDocs = docs.map(doc => {
@@ -182,7 +196,12 @@ export const getCandidatesBySpecialty: RequestHandler = async (req: Request, res
 export const getCandidatesByGraduationYear: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { year } = req.params;
-    const docs = await CvDoctorUpdate.find({ [YEAR_FIELD]: year }).sort({ yourName: 1 }).lean();
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const docs = await CvDoctorUpdate.find({ [YEAR_FIELD]: year })
+      .sort({ yourName: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
 
     const enhancedDocs = docs.map(doc => {
       const resumeUrl = getResumeUrl((doc as any).resumeRawUrl || '');
@@ -203,12 +222,16 @@ export const getCandidatesByGraduationYear: RequestHandler = async (req: Request
 export const searchCandidatesByName: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { name } = req.query;
-    if (!name || String(name).trim() === "") {
+    const safeName = parseSearchTerm(name);
+    if (!safeName) {
       res.status(400).json({ success: false, message: "name parameter required" });
       return;
     }
-    const docs = await CvDoctorUpdate.find({ yourName: { $regex: name as string, $options: "i" } })
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const docs = await CvDoctorUpdate.find({ yourName: { $regex: safeName, $options: "i" } })
       .sort({ yourName: 1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
 
     const enhancedDocs = docs.map(doc => {
@@ -339,23 +362,29 @@ export const advancedSearch: RequestHandler = async (req: Request, res: Response
       location,
       experience,
       certification,
-      page = 1,
-      limit = 10,
     } = req.query as Record<string, any>;
+    const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 10);
 
     const filter: Record<string, any> = {};
-    if (name) filter.yourName = { $regex: name, $options: "i" };
-    if (specialty && specialty !== "All Specialties") filter.specialization = { $regex: specialty, $options: "i" };
+    const safeName = parseSearchTerm(name);
+    if (safeName) filter.yourName = { $regex: safeName, $options: "i" };
+    if (specialty && specialty !== "All Specialties") {
+      const safeSpecialty = parseSearchTerm(specialty);
+      if (safeSpecialty) filter.specialization = { $regex: safeSpecialty, $options: "i" };
+    }
     if (graduationYear && graduationYear !== "All Years") filter.graduationDate = graduationYear;
-    if (university) filter.university = { $regex: university, $options: "i" };
-    if (location) filter.currentLocation = { $regex: location, $options: "i" };
-    if (experience) filter.experience = { $regex: experience, $options: "i" };
+    const safeUniversity = parseSearchTerm(university);
+    if (safeUniversity) filter.university = { $regex: safeUniversity, $options: "i" };
+    const safeLocation = parseSearchTerm(location);
+    if (safeLocation) filter.currentLocation = { $regex: safeLocation, $options: "i" };
+    const safeExperience = parseSearchTerm(experience);
+    if (safeExperience) filter.experience = { $regex: safeExperience, $options: "i" };
     if (certification) filter.certificationInput = { $in: (certification as string).split(',') };
 
     const docs = await CvDoctorUpdate.find(filter)
       .sort({ yourName: 1 })
-      .limit(Number(limit))
-      .skip((Number(page) - 1) * Number(limit))
+      .limit(limit)
+      .skip(skip)
       .lean();
 
     const enhancedDocs = docs.map(doc => {
@@ -374,8 +403,8 @@ export const advancedSearch: RequestHandler = async (req: Request, res: Response
       success: true,
       data: enhancedDocs,
       pagination: {
-        current: Number(page),
-        pages: Math.ceil(total / Number(limit)),
+        current: page,
+        pages: Math.ceil(total / limit),
         total,
       },
       filters: req.query,

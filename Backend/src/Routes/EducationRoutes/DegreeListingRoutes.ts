@@ -8,6 +8,7 @@ import {
   getFilterOptions,
 } from '../../controllers/educationControllers/degreeListingController';
 import {imageUpload} from '../../middleware/multerConfig'; // Import the imageUpload middleware
+import { uploadLimiter } from '../../middleware/rateLimiters';
 
 // Define a type for async route handlers
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
@@ -26,10 +27,10 @@ router.get('/viewDegrees', asyncHandler(getAllDegrees));
 router.get('/viewDegrees/:id', asyncHandler(getDegreeById));
 
 // Route to add a new degree (with image upload middleware)
-router.post('/postDegree', imageUpload.single("image"), asyncHandler(createDegree));
+router.post('/postDegree', uploadLimiter, imageUpload.single("image"), asyncHandler(createDegree));
 
 // Route to update a degree by ID (also support image upload for updates)
-router.put('/updateDegree/:id', imageUpload.single("image"), asyncHandler(updateDegree));
+router.put('/updateDegree/:id', uploadLimiter, imageUpload.single("image"), asyncHandler(updateDegree));
 
 // Route to delete a degree by ID
 router.delete('/deleteDegree/:id', asyncHandler(deleteDegree));
