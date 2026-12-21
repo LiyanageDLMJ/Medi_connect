@@ -56,10 +56,11 @@ import {
 import { RESET_COOLDOWN_MS } from '../src/services/passwordReset';
 import { MAX_PAGE_LIMIT, MAX_SEARCH_LENGTH, parsePagination, parseSearchTerm } from '../src/utils/queryGuards';
 import Degree from '../src/models/Degree';
+import DegreeApplication from '../src/models/DegreeApplication';
 import Job from '../src/models/Job';
 import Message from '../src/models/MessageModel';
 import CvDoctorUpdate from '../src/models/CvUpdate';
-import { bearer, clearDatabase, createDoctor, createRecruiter, startDatabase, stopDatabase, tokenFor, User } from './helpers';
+import { bearer, clearDatabase, createApplication, createDoctor, createJob, createRecruiter, startDatabase, stopDatabase, tokenFor, User } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.4 rate-limit test');
 const createdFiles: string[] = [];
@@ -72,6 +73,7 @@ afterEach(async () => {
   createdFiles.splice(0).forEach((file) => fs.rmSync(file, { force: true }));
   await resetRateLimiters();
   await Degree.deleteMany({});
+  await DegreeApplication.deleteMany({});
   await clearDatabase();
 });
 afterAll(stopDatabase);
@@ -261,6 +263,88 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
       .set('Authorization', bearer(me))
       .expect(200);
     expect(latest.body).toHaveLength(1);
+  });
+
+  it('enforces search escaping, length cap, and pagination across degree, candidate, CV, job, and application routes', async () => {
+    const [doctor, recruiter] = [await createDoctor(), await createRecruiter()];
+    const auth = bearer(recruiter);
+    const tooLong = 'a'.repeat(MAX_SEARCH_LENGTH + 1);
+
+    await Degree.create({
+      degreeName: 'MD Surgery (Advanced)',
+      institution: 'UOM',
+      status: 'Open',
+      mode: 'Online',
+      applicationDeadline: new Date(Date.now() + 86_400_000),
+      eligibility: 'MBBS',
+      seatsAvailable: 5,
+      duration: '2 years',
+      tuitionFee: '12000',
+      description: 'desc',
+      skillsRequired: 'none',
+    });
+    const degreeRes = await request(app)
+      .get('/degrees/viewDegrees')
+      .query({ searchQuery: '(Advanced)', limit: '100' })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(degreeRes.body.degrees).toHaveLength(1);
+    await request(app).get('/degrees/viewDegrees').query({ searchQuery: tooLong }).set('Authorization', auth).expect(400);
+
+    await request(app).get('/viewDegreeApplications/view').query({ search: '.*' }).set('Authorization', auth).expect(200);
+    await request(app).get('/viewDegreeApplications/view').query({ search: tooLong }).set('Authorization', auth).expect(400);
+
+    await CvDoctorUpdate.create({
+      yourName: 'Dr. Jane (Neuro)',
+      professionalTitle: 'MD',
+      currentLocation: 'Colombo',
+      careerSummary: 'x',
+      contactPhone: '0770000000',
+      contactEmail: 'jane@example.com',
+      medicalDegree: 'MBBS',
+      university: 'UOC',
+      specialization: 'Neurology',
+      experience: '5',
+      graduationDate: '2022',
+      medicalLicenseNumber: 'LIC-99',
+      medicalLicenseIssuer: 'SLMC',
+      jobTitle: 'Doctor',
+      hospitalInstitution: 'NHSL',
+      employmentPeriod: '2020-2025',
+      resumeRawUrl: 'https://example-project.supabase.co/cv.pdf',
+    });
+
+    await request(app)
+      .get('/CvdoctorUpdate/viewDoctorsCv')
+      .query({ yourName: 'Dr. Jane (Neuro)' })
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app).get('/CvdoctorUpdate/viewDoctorsCv').query({ yourName: tooLong }).set('Authorization', auth).expect(400);
+
+    await request(app)
+      .get('/api/recruiter/candidates')
+      .query({ name: 'Jane', specialty: 'Neurology', graduationYear: '2022', currentLocation: 'Colombo', experience: '5' })
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app)
+      .get('/api/recruiter/candidates/advanced-search')
+      .query({ name: 'Jane', specialty: 'Neurology', university: 'UOC', location: 'Colombo', experience: '5', limit: '200' })
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app).get('/api/recruiter/candidates/search').query({ name: '(Neuro)' }).set('Authorization', auth).expect(200);
+    await request(app).get('/api/recruiter/candidates/specialty/Neurology').set('Authorization', auth).expect(200);
+    await request(app).get('/api/recruiter/candidates/year/2022').set('Authorization', auth).expect(200);
+
+    const job = await createJob(recruiter._id);
+    await createApplication(doctor._id, job._id, 'uploads/cv.pdf');
+    await request(app).get('/JobSearch/jobs').query({ searchText: 'Doctor' }).set('Authorization', auth).expect(200);
+    await request(app).get('/JobSearch/jobs').query({ searchText: tooLong }).set('Authorization', auth).expect(400);
+    await request(app).get('/JobPost/viewJobs').set('Authorization', auth).expect(200);
+    await request(app).get('/JobPost/viewAllJobs').set('Authorization', auth).expect(200);
+    await request(app).get('/JobApplication/getApplications').set('Authorization', auth).expect(200);
+    await request(app).get(`/JobApplication/user/${doctor._id}`).set('Authorization', auth).expect(200);
+    await request(app).get('/JobApplication/doctor@example.com').set('Authorization', auth).expect(200);
+    await request(app).get('/jobApplicationControl/getApplications').set('Authorization', auth).expect(200);
   });
 });
 

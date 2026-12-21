@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
 import { parseTuitionFee } from '../../utils/degreeUtils';
-import { HttpError } from '../../utils/httpError';
-import { parsePagination, parseSearchTerm } from '../../utils/queryGuards';
+import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -113,10 +112,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
 
     const query: any = {};
 
-    const safeSearch = parseSearchTerm(searchQuery);
-    if (safeSearch) {
-      query.degreeName = { $regex: safeSearch, $options: 'i' };
-    }
+    applyRegexSearch(query, 'degreeName', searchQuery);
     if (status !== 'all') {
       query.status = status;
     }
@@ -156,10 +152,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       total,
     });
   } catch (error: any) {
-    if (error instanceof HttpError) {
-      res.status(error.status).json({ message: error.message });
-      return;
-    }
+    if (handleQueryError(res, error)) return;
     console.error("Error fetching degrees:", error);
     res.status(500).json({ message: 'Error fetching degrees' });
   }

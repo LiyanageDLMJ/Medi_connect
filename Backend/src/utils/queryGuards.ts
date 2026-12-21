@@ -1,3 +1,4 @@
+import { Response } from 'express';
 import { HttpError } from './httpError';
 
 // C-05 search and pagination quotas (MC-TSP-05 statements 4 and 5, TM-05-02).
@@ -21,6 +22,23 @@ export const parseSearchTerm = (value: unknown): string | undefined => {
     throw new HttpError(400, `Search text must be at most ${MAX_SEARCH_LENGTH} characters.`);
   }
   return escapeRegex(trimmed);
+};
+
+export const applyRegexSearch = (
+  filter: Record<string, unknown>,
+  field: string,
+  rawValue: unknown
+): void => {
+  const safe = parseSearchTerm(rawValue);
+  if (safe) filter[field] = { $regex: safe, $options: 'i' };
+};
+
+export const handleQueryError = (res: Response, error: unknown): boolean => {
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ message: error.message });
+    return true;
+  }
+  return false;
 };
 
 export interface Pagination {

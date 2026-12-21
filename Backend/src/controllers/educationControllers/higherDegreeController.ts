@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
 import { parseTuitionFee } from '../../utils/degreeUtils';
-import { HttpError } from '../../utils/httpError';
-import { parsePagination, parseSearchTerm } from '../../utils/queryGuards';
+import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -18,18 +17,9 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
 
     const query: any = {};
 
-    const safeSearchText = parseSearchTerm(searchText);
-    if (safeSearchText) {
-      query.degreeName = { $regex: safeSearchText, $options: 'i' };
-    }
-    const safeInstitution = parseSearchTerm(institution);
-    if (safeInstitution) {
-      query.institution = { $regex: safeInstitution, $options: 'i' };
-    }
-    const safeDuration = parseSearchTerm(duration);
-    if (safeDuration) {
-      query.duration = { $regex: safeDuration, $options: 'i' };
-    }
+    applyRegexSearch(query, 'degreeName', searchText);
+    applyRegexSearch(query, 'institution', institution);
+    applyRegexSearch(query, 'duration', duration);
     if (mode) {
       query.mode = mode;
     }
@@ -50,18 +40,14 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
     }
 
     const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
-    const total = await Degree.countDocuments(query);
-    const degrees = await Degree.find(query).skip(skip).limit(limit);
+    const [total, degrees] = await Promise.all([
+      Degree.countDocuments(query),
+      Degree.find(query).skip(skip).limit(limit),
+    ]);
 
-    res.status(200).json({
-      degrees,
-      total,
-    });
+    res.status(200).json({ degrees, total });
   } catch (error: any) {
-    if (error instanceof HttpError) {
-      res.status(error.status).json({ message: error.message });
-      return;
-    }
+    if (handleQueryError(res, error)) return;
     console.error("Error fetching higher degrees:", error);
     res.status(500).json({ message: 'Error fetching higher degrees' });
   }

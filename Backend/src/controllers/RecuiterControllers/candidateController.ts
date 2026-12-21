@@ -1,7 +1,26 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import CvDoctorUpdate from "../../models/CvUpdate";
 import { Types } from "mongoose";
-import { parsePagination, parseSearchTerm } from "../../utils/queryGuards";
+import { applyRegexSearch, parsePagination, parseSearchTerm } from "../../utils/queryGuards";
+
+const applyCandidateFilters = (
+  filter: Record<string, any>,
+  params: {
+    name?: unknown;
+    specialty?: unknown;
+    location?: unknown;
+    experience?: unknown;
+    university?: unknown;
+  }
+) => {
+  applyRegexSearch(filter, "yourName", params.name);
+  if (params.specialty && params.specialty !== "All Specialties") {
+    applyRegexSearch(filter, "specialization", params.specialty);
+  }
+  applyRegexSearch(filter, "currentLocation", params.location);
+  applyRegexSearch(filter, "experience", params.experience);
+  applyRegexSearch(filter, "university", params.university);
+};
 
 // Helper – return same URL object for view/download
 // For Supabase we simply return the raw file URL
@@ -24,26 +43,15 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
 
     const filter: Record<string, any> = {};
-
-    if (specialty && specialty !== "All Specialties") {
-      const safeSpecialty = parseSearchTerm(specialty);
-      if (safeSpecialty) filter.specialization = { $regex: safeSpecialty, $options: "i" };
-    }
+    applyCandidateFilters(filter, { name, specialty, location: currentLocation, experience });
     if (graduationYear && graduationYear !== "All Years") {
       // Handle both string and numeric year formats
       if (typeof graduationYear === 'string' && !isNaN(Number(graduationYear))) {
         filter.graduationDate = graduationYear;
       } else {
-        const safeYear = parseSearchTerm(graduationYear);
-        if (safeYear) filter.graduationDate = { $regex: safeYear, $options: "i" };
+        applyRegexSearch(filter, "graduationDate", graduationYear);
       }
     }
-    const safeName = parseSearchTerm(name);
-    if (safeName) filter.yourName = { $regex: safeName, $options: "i" };
-    const safeLocation = parseSearchTerm(currentLocation);
-    if (safeLocation) filter.currentLocation = { $regex: safeLocation, $options: "i" };
-    const safeExperience = parseSearchTerm(experience);
-    if (safeExperience) filter.experience = { $regex: safeExperience, $options: "i" };
 
     console.log('Filter being applied:', filter); // Debug log
 
@@ -366,19 +374,8 @@ export const advancedSearch: RequestHandler = async (req: Request, res: Response
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>, 10);
 
     const filter: Record<string, any> = {};
-    const safeName = parseSearchTerm(name);
-    if (safeName) filter.yourName = { $regex: safeName, $options: "i" };
-    if (specialty && specialty !== "All Specialties") {
-      const safeSpecialty = parseSearchTerm(specialty);
-      if (safeSpecialty) filter.specialization = { $regex: safeSpecialty, $options: "i" };
-    }
+    applyCandidateFilters(filter, { name, specialty, location, experience, university });
     if (graduationYear && graduationYear !== "All Years") filter.graduationDate = graduationYear;
-    const safeUniversity = parseSearchTerm(university);
-    if (safeUniversity) filter.university = { $regex: safeUniversity, $options: "i" };
-    const safeLocation = parseSearchTerm(location);
-    if (safeLocation) filter.currentLocation = { $regex: safeLocation, $options: "i" };
-    const safeExperience = parseSearchTerm(experience);
-    if (safeExperience) filter.experience = { $regex: safeExperience, $options: "i" };
     if (certification) filter.certificationInput = { $in: (certification as string).split(',') };
 
     const docs = await CvDoctorUpdate.find(filter)
