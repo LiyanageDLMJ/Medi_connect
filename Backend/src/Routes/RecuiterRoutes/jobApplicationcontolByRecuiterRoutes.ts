@@ -4,6 +4,8 @@ import {
   markAsViewed, 
   updateStatus 
 } from '../../controllers/RecuiterControllers/jobApplicationControllerByRecuiter';
+import { validateBody } from '../../middleware/c02Validation';
+import { applicationStatusSchema } from '../../validation/c02Schemas';
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ router.get('/getApplications', getApplications as RequestHandler);
 router.patch('/markAsViewed/:id', markAsViewed as RequestHandler);
 
 // Update application status
-router.patch('/updateStatus/:id', updateStatus as RequestHandler);
+router.patch('/updateStatus/:id', validateBody(applicationStatusSchema), updateStatus as RequestHandler);
 
 
 
