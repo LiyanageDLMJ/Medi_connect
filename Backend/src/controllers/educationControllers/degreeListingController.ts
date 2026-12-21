@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
 import { parseTuitionFee } from '../../utils/degreeUtils';
+import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -111,9 +112,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
 
     const query: any = {};
 
-    if (searchQuery) {
-      query.degreeName = { $regex: searchQuery, $options: 'i' };
-    }
+    applyRegexSearch(query, 'degreeName', searchQuery);
     if (status !== 'all') {
       query.status = status;
     }
@@ -124,7 +123,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       query.duration = duration;
     }
     if (tuitionFee !== 'all') {
-      const degrees = await Degree.find();
+      const degrees = await Degree.find().select('_id tuitionFee').lean();
       query._id = {
         $in: degrees
           .filter((degree) => {
@@ -144,14 +143,16 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       };
     }
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const total = await Degree.countDocuments(query);
-    const degrees = await Degree.find(query);
+    const degrees = await Degree.find(query).skip(skip).limit(limit);
 
     res.status(200).json({
       degrees,
       total,
     });
   } catch (error: any) {
+    if (handleQueryError(res, error)) return;
     console.error("Error fetching degrees:", error);
     res.status(500).json({ message: 'Error fetching degrees' });
   }

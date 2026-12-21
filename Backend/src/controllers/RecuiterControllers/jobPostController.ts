@@ -1,15 +1,17 @@
 import { Request, Response } from "express";
 import JobPost from "../../models/Job";
 import { signedInUser } from "../../middleware/requireAuth";
+import { parsePagination } from "../../utils/queryGuards";
 
 
 
 // View all job posts (for current recruiter)
 export const viewJobs = async (req: Request, res: Response) => {
   try {
-    const recruiterId = signedInUser(req).id;
+    const recruiterId = String(signedInUser(req).id);
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Find jobs posted by this recruiter
-    const jobs = await JobPost.find({ recruiterId });
+    const jobs = await JobPost.find({ recruiterId: { $eq: recruiterId } }).skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch jobs:", error);
@@ -94,7 +96,8 @@ export const getJobById = async (req: Request, res: Response) => {
 // View all jobs (for job and internship page, not filtered by recruiter)
 export const viewAllJobs = async (req: Request, res: Response) => {
   try {
-    const jobs = await JobPost.find();
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const jobs = await JobPost.find().skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch all jobs:", error);

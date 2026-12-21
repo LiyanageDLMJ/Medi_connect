@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import JobApplication from "../../models/JobApplication";
+import { parsePagination } from "../../utils/queryGuards";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
 import { signedInUser } from "../../middleware/requireAuth";
@@ -58,7 +59,8 @@ export const addJobApplication = async (req: Request, res: Response) => {
 // Get all job applications
 export const getAllJobApplications = async (req: Request, res: Response) => {
   try {
-    const applications = await JobApplication.find();
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const applications = await JobApplication.find().skip(skip).limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Error fetching job applications:", error.message);
@@ -104,8 +106,11 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
 export const getApplicationsByEmail = async (req: Request, res: Response) => {
   try {
     const { email } = req.params;
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const applications = await JobApplication.find({ email })
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
     
     res.status(200).json(applications);
   } catch (error: any) {
@@ -120,9 +125,12 @@ export const getApplicationsByEmail = async (req: Request, res: Response) => {
 export const getUserApplications = async (req: Request, res: Response) => {
   try {
     const userId = req.params.userId;
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const applications = await JobApplication.find({ userId })
       .populate('jobId') // <-- This will fetch the job details!
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Failed to fetch applications:", error);

@@ -4,6 +4,7 @@ import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { AuthenticatedRequest, requireAuth } from '../middleware/requireAuth';
+import { uploadLimiter } from '../middleware/rateLimiters';
 import { HttpError } from '../utils/httpError';
 import { CHAT_FILE_PREFIX, UPLOAD_ROOT } from './FileRoutes';
 
@@ -33,12 +34,12 @@ const upload = multer({
     if (EXTENSIONS[file.mimetype]) cb(null, true);
     else cb(new HttpError(400, 'Unsupported file type.'));
   },
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  limits: { files: 1, fileSize: 8_000_000 }, // 8MB (<= 10MB policy cap & Sonar S5693), one file (C-05)
 });
 
 // Chat files stay in private storage. FileRoutes serves them to the two
 // people in the conversation only.
-router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
+router.post('/upload', requireAuth, uploadLimiter, upload.single('file'), (req, res) => {
   if (!req.file) {
     res.status(400).json({ message: 'File missing' });
     return;

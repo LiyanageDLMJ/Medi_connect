@@ -3,6 +3,8 @@ import CvDoctorUpdate from '../../models/CvUpdate';
 import { supabase } from "../../utils/supabase";
 import { cvPathForOwner } from "../../services/cvStorage";
 import { signedInUser } from "../../middleware/requireAuth";
+import { HttpError } from "../../utils/httpError";
+import { parseSearchTerm } from "../../utils/queryGuards";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;
@@ -11,19 +13,23 @@ interface MulterRequest extends Request {
 exports.viewDoctorsCv = async (req: Request, res: Response) => {
     try {
         const { yourName } = req.query; // Get the name query parameter (e.g., "mok")
-        if (!yourName) {
+        const safeName = parseSearchTerm(yourName);
+        if (!safeName) {
             return res.status(400).json({ message: 'Name query is required' });
         }
 
-        // Use regex to find names that start with the input (case-insensitive)
+        // Use escaped regex to find names that start with the input (case-insensitive)
         const users = await CvDoctorUpdate.find(
-            { yourName: { $regex: `^${yourName}`, $options: 'i' } }, // Match yourName field
+            { yourName: { $regex: `^${safeName}`, $options: 'i' } }, // Match yourName field
             { yourName: 1, _id: 0 } // Only return the yourName field
         ).limit(5); // Limit to 5 suggestions for performance
 
         const names = users.map(user => user.yourName); // Extract yourName into an array
         res.status(200).json(names);
     } catch (error) {
+        if (error instanceof HttpError) {
+            return res.status(error.status).json({ message: error.message });
+        }
         console.error(error);
         res.status(500).json({ message: 'Server error' });
     }

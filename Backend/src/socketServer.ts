@@ -3,6 +3,7 @@ import { Server as HttpServer } from "node:http";
 import { getConfig } from "./Config/env";
 import Message from './models/MessageModel';
 import { AuthUser, verifySessionToken } from "./services/sessionToken";
+import { allowSocketMessage, TOO_MANY_MESSAGES } from "./middleware/rateLimiters";
 
 export const UNAUTHORIZED = 'unauthorized';
 
@@ -35,6 +36,10 @@ const authenticate = (socket: Socket, next: (err?: Error) => void) => {
 
 const sendMessage = async (io: Server, socket: Socket, payload: unknown, ack: MessageAck) => {
   const sender = sessionUser(socket);
+  if (!allowSocketMessage(sender.id)) {
+    ack({ ok: false, message: TOO_MANY_MESSAGES });
+    return;
+  }
   if (typeof payload !== 'object' || payload === null) {
     ack({ ok: false, message: 'The message could not be sent.' });
     return;
