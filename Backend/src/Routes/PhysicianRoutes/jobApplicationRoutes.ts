@@ -15,7 +15,7 @@ import {
 const router = express.Router();
 
 // Route to add a new job application with file upload
-router.post("/addApplication", uploadLimiter, upload.single("cv"), addJobApplication as express.RequestHandler);
+router.post("/addApplication", requireRole(...CANDIDATE_ROLES), uploadLimiter, upload.single("cv"), addJobApplication as express.RequestHandler);
 
 // Route to get all job applications (recruiter's own jobs only)
 router.get("/getApplications", requireRole("Recruiter"), getAllJobApplications);

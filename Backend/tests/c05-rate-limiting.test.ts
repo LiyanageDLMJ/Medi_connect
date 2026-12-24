@@ -60,7 +60,7 @@ import DegreeApplication from '../src/models/DegreeApplication';
 import Job from '../src/models/Job';
 import Message from '../src/models/MessageModel';
 import CvDoctorUpdate from '../src/models/CvUpdate';
-import { bearer, clearDatabase, createApplication, createDoctor, createJob, createRecruiter, startDatabase, stopDatabase, tokenFor, User } from './helpers';
+import { bearer, clearDatabase, createApplication, createDoctor, createInstitute, createJob, createRecruiter, startDatabase, stopDatabase, tokenFor, User } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.4 rate-limit test');
 const createdFiles: string[] = [];
@@ -266,8 +266,9 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
   });
 
   it('enforces search escaping, length cap, and pagination across degree, candidate, CV, job, and application routes', async () => {
-    const [doctor, recruiter] = [await createDoctor(), await createRecruiter()];
+    const [doctor, recruiter, institute] = [await createDoctor(), await createRecruiter(), await createInstitute()];
     const auth = bearer(recruiter);
+    const instituteAuth = bearer(institute);
     const tooLong = 'a'.repeat(MAX_SEARCH_LENGTH + 1);
 
     await Degree.create({
@@ -291,8 +292,8 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
     expect(degreeRes.body.degrees).toHaveLength(1);
     await request(app).get('/degrees/viewDegrees').query({ searchQuery: tooLong }).set('Authorization', auth).expect(400);
 
-    await request(app).get('/viewDegreeApplications/view').query({ search: '.*' }).set('Authorization', auth).expect(200);
-    await request(app).get('/viewDegreeApplications/view').query({ search: tooLong }).set('Authorization', auth).expect(400);
+    await request(app).get('/viewDegreeApplications/view').query({ search: '.*' }).set('Authorization', instituteAuth).expect(200);
+    await request(app).get('/viewDegreeApplications/view').query({ search: tooLong }).set('Authorization', instituteAuth).expect(400);
 
     await CvDoctorUpdate.create({
       yourName: 'Dr. Jane (Neuro)',

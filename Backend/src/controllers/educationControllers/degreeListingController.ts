@@ -124,6 +124,15 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
 
     const query: any = {};
 
+    if (instituteOnly === 'true') {
+      const user = signedInUser(req);
+      if (user.userType !== 'EducationalInstitute') {
+        res.status(403).json({ message: ACCESS_DENIED });
+        return;
+      }
+      query.instituteId = user.id;
+    }
+
     applyRegexSearch(query, 'degreeName', searchQuery);
     if (status !== 'all') {
       query.status = status;

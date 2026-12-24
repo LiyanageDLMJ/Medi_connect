@@ -51,7 +51,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with Cloudinary photo upload)
-router.put('/', profileUploadLimiter, upload.single('photo'), stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
+router.put('/', profileUploadLimiter, upload.single('photo'), rejectRoleChange, stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
   try {
     const userId = signedInUser(req).id;
     
