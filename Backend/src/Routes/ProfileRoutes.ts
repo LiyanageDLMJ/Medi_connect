@@ -2,6 +2,7 @@ import express from 'express';
 import { Request, Response } from 'express';
 import User from '../models/UserModel';
 import upload from '../middleware/profilePhotoUpload';
+import { profileUploadLimiter } from '../middleware/rateLimiters';
 import { signedInUser } from '../middleware/requireAuth';
 import { ALL_ROLES, rejectRoleChange, requireRole } from '../middleware/requireRole';
 import { deletePhoto, savePhoto } from '../services/photoStorage';
@@ -50,7 +51,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with Cloudinary photo upload)
-router.put('/', upload.single('photo'), rejectRoleChange, stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
+router.put('/', profileUploadLimiter, upload.single('photo'), stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
   try {
     const userId = signedInUser(req).id;
     

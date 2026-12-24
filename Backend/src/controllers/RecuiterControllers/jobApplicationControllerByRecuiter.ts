@@ -2,8 +2,7 @@ import { Request, Response } from 'express';
 import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
 import { signedInUser } from '../../middleware/requireAuth';
-import { ACCESS_DENIED } from '../../middleware/requireRole';
-import { ownsJob } from '../../services/accessControl';
+import { parsePagination } from '../../utils/queryGuards';
 
 // Get all job applications
 export const getApplications = async (req: Request, res: Response) => {
@@ -14,10 +13,13 @@ export const getApplications = async (req: Request, res: Response) => {
     const jobs = await Job.find({ recruiterId });
     const jobIds = jobs.map(job => job._id);
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Find all applications for those jobs
     const applications = await JobApplication.find({ jobId: { $in: jobIds } })
       .populate('jobId', 'title hospitalName location department')
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
 
     res.status(200).json(applications);
   } catch (error: any) {

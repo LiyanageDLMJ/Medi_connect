@@ -1,5 +1,10 @@
 // Fields that must never leave the server (MC-TSP-04 statement 3).
-export const SENSITIVE_FIELDS = ['password', 'resetPasswordToken', 'resetPasswordExpires'] as const;
+export const SENSITIVE_FIELDS = [
+  'password',
+  'resetPasswordToken',
+  'resetPasswordExpires',
+  'resetPasswordLastSentAt',
+] as const;
 
 const sensitive = new Set<string>(SENSITIVE_FIELDS);
 

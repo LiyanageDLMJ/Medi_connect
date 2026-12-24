@@ -82,6 +82,11 @@ const userSchema = new mongoose.Schema({
     default: null,
     select: false,
   },
+  resetPasswordLastSentAt: {
+    type: Date,
+    default: null,
+    select: false,
+  },
 }, { 
   timestamps: true,
   discriminatorKey: 'userType',

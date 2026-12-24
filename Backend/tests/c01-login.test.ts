@@ -2,10 +2,14 @@ import request from 'supertest';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
+import { resetRateLimiters } from '../src/middleware/rateLimiters';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from './helpers';
 
 beforeAll(startDatabase, 600000);
-afterEach(clearDatabase);
+afterEach(async () => {
+  await resetRateLimiters();
+  await clearDatabase();
+});
 afterAll(stopDatabase);
 
 const STRONG_PASSWORD = 'Kandy-Lake-47';

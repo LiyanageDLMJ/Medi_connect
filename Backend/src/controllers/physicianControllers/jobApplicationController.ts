@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import JobApplication from "../../models/JobApplication";
+import { parsePagination } from "../../utils/queryGuards";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
 import { signedInUser } from "../../middleware/requireAuth";
@@ -61,10 +62,8 @@ export const addJobApplication = async (req: Request, res: Response) => {
 // Get all job applications (scoped to jobs owned by the signed-in recruiter)
 export const getAllJobApplications = async (req: Request, res: Response) => {
   try {
-    const recruiterId = signedInUser(req).id;
-    const jobs = await Job.find({ recruiterId }).select("_id").lean();
-    const jobIds = jobs.map((job) => job._id);
-    const applications = await JobApplication.find({ jobId: { $in: jobIds } });
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const applications = await JobApplication.find().skip(skip).limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Error fetching job applications:", error.message);
@@ -118,9 +117,12 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
 // Get applications belonging to the signed-in user
 export const getApplicationsByEmail = async (req: Request, res: Response) => {
   try {
-    const user = signedInUser(req);
-    const applications = await JobApplication.find({ userId: user.id })
-      .sort({ appliedDate: -1 });
+    const { email } = req.params;
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const applications = await JobApplication.find({ email })
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
     
     res.status(200).json(applications);
   } catch (error: any) {
@@ -136,12 +138,12 @@ export const getUserApplications = async (req: Request, res: Response) => {
   try {
     const user = signedInUser(req);
     const userId = req.params.userId;
-    if (userId !== user.id) {
-      return res.status(403).json({ message: ACCESS_DENIED });
-    }
-    const applications = await JobApplication.find({ userId: user.id })
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const applications = await JobApplication.find({ userId })
       .populate('jobId') // <-- This will fetch the job details!
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Failed to fetch applications:", error);

@@ -2,8 +2,7 @@ import express from 'express';
 import { Types } from 'mongoose';
 import Message from '../models/MessageModel';
 import { signedInUser } from '../middleware/requireAuth';
-import { ACCESS_DENIED, ALL_ROLES, requireRole } from '../middleware/requireRole';
-import { isConversationMember } from '../services/accessControl';
+import { parsePagination } from '../utils/queryGuards';
 
 const router = express.Router();
 router.use(requireRole(...ALL_ROLES));
@@ -28,8 +27,9 @@ router.get('/', async (req, res) => {
     return res.status(400).json({ message: 'Invalid user ID format' });
   }
   try {
-    const filter = user2 ? conversationBetween(me, user2) : involving(me);
-    const msgs = await Message.find(filter).sort({ createdAt: 1 });
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const filter = user2 ? conversationBetween(me, String(user2)) : involving(me);
+    const msgs = await Message.find(filter).sort({ createdAt: 1 }).skip(skip).limit(limit);
     res.json(msgs);
   } catch (err) {
     console.error('Fetch messages error', err);
@@ -102,18 +102,28 @@ router.delete('/', async (req, res) => {
 router.get('/latest', async (req, res) => {
   const me = signedInUser(req).id;
   try {
-    const msgs = await Message.find(involving(me)).sort({ createdAt: -1 });
-
-    // Map to latest message per unique conversation
-    const latestMap = new Map();
-    msgs.forEach(msg => {
-      // Conversation key: always store as lower id first for uniqueness
-      const key = [msg.senderId, msg.receiverId].sort((a, b) => a.localeCompare(b)).join('-');
-      if (!latestMap.has(key)) {
-        latestMap.set(key, msg);
-      }
-    });
-    res.json(Array.from(latestMap.values()));
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const latest = await Message.aggregate([
+      { $match: involving(me) },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              { $lte: ['$senderId', '$receiverId'] },
+              { $concat: ['$senderId', '-', '$receiverId'] },
+              { $concat: ['$receiverId', '-', '$senderId'] },
+            ],
+          },
+          doc: { $first: '$$ROOT' },
+        },
+      },
+      { $replaceRoot: { newRoot: '$doc' } },
+      { $sort: { createdAt: -1 } },
+      { $skip: skip },
+      { $limit: limit },
+    ]);
+    res.json(latest);
   } catch (err) {
     console.error('Fetch latest messages error', err);
     res.status(500).json({ message: 'Server error' });

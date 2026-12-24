@@ -1,15 +1,18 @@
 import { Request, Response } from 'express';
 import Job from '../../models/Job';
+import { HttpError } from '../../utils/httpError';
+import { parsePagination, parseSearchTerm } from '../../utils/queryGuards';
 
 // Fetch jobs based on filters
 export const searchJobs = async (req: Request, res: Response) => {
   try {
     const { searchText, hospital, location, type, salary, status } = req.query;
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     
     const filter: any = {};
-    if (searchText) {
-      const escaped = String(searchText).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.title = { $regex: escaped, $options: 'i' };
+    const safeSearch = parseSearchTerm(searchText);
+    if (safeSearch) {
+      filter.title = { $regex: safeSearch, $options: 'i' };
     }
     if (hospital) filter.hospital = hospital;
     if (location) filter.location = location;
@@ -17,9 +20,13 @@ export const searchJobs = async (req: Request, res: Response) => {
     if (salary) filter.salary = salary;
     if (status) filter.status = status;
 
-    const jobs = await Job.find(filter).limit(50);
+    const jobs = await Job.find(filter).skip(skip).limit(limit);
     res.json(jobs);
   } catch (error) {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ message: error.message });
+      return;
+    }
     console.error("Server Error:", error);
     res.status(500).json({ message: 'Server Error' });
   }
@@ -29,7 +36,8 @@ export const searchJobs = async (req: Request, res: Response) => {
 // Get all jobs (existing)
 export const getAllJobs = async (req: Request, res: Response) => {
   try {
-    const jobs = await Job.find().sort({ postedDate: -1 });
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const jobs = await Job.find().sort({ postedDate: -1 }).skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch jobs:", error);

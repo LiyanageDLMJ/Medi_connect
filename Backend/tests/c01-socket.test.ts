@@ -3,6 +3,7 @@ import { AddressInfo } from 'net';
 import { Server } from 'socket.io';
 import { io as connect, Socket } from 'socket.io-client';
 import { attachSocket } from '../src/socketServer';
+import { resetRateLimiters } from '../src/middleware/rateLimiters';
 import Message from '../src/models/MessageModel';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, tokenFor } from './helpers';
 
@@ -20,6 +21,7 @@ beforeAll(async () => {
 }, 600000);
 afterEach(async () => {
   clients.splice(0).forEach((client) => client.disconnect());
+  await resetRateLimiters();
   await clearDatabase();
 });
 afterAll(async () => {
