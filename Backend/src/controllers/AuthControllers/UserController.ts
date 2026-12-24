@@ -43,8 +43,13 @@ const USER_TYPE_ALIASES: Record<string, UserType> = {
   educational_institute: 'EducationalInstitute',
 };
 
-const toUserType = (value: string): UserType | undefined =>
-  isUserType(value) ? value : USER_TYPE_ALIASES[value.toLowerCase()];
+const toUserType = (value: string): UserType | undefined => {
+  if (isUserType(value)) return value;
+  const normalized = value.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(USER_TYPE_ALIASES, normalized)
+    ? USER_TYPE_ALIASES[normalized]
+    : undefined;
+};
 
 const normalizeEmail = (email: string) => email.toLowerCase().trim();
 
@@ -68,7 +73,9 @@ export const register = async (req: Request, res: Response) => {
     return res.status(400).json({ message: 'Invalid user type' });
   }
 
-  for (const field of [...SENSITIVE_FIELDS, '_id']) delete profileFields[field];
+  for (const field of [...SENSITIVE_FIELDS, '_id', 'role', 'isAdmin', 'permissions', 'privileges', '__t']) {
+    delete profileFields[field];
+  }
   if (userType === 'EducationalInstitute') {
     if (profileFields.establishedYear) profileFields.establishedYear = Number.parseInt(String(profileFields.establishedYear), 10);
     if (profileFields.instituteName) profileFields.name = profileFields.instituteName;

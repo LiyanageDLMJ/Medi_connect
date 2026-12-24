@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
+import { signedInUser } from '../../middleware/requireAuth';
+import { ACCESS_DENIED } from '../../middleware/requireRole';
+import { isRecordOwner } from '../../services/accessControl';
 import { parseTuitionFee } from '../../utils/degreeUtils';
 import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
@@ -30,6 +33,7 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
     const degreeData: Partial<IDegree> = {
       degreeName,
       institution,
+      instituteId: signedInUser(req).id,
       status,
       mode,
       applicationDeadline: new Date(applicationDeadline), // Convert string to Date
@@ -64,13 +68,21 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
 
 export const updateDegree: AsyncRequestHandler = async (req, res, next) => {
   try {
+    const user = signedInUser(req);
     const degree = await Degree.findById(req.params.id);
     if (!degree) {
       res.status(404).json({ message: 'Degree not found' });
       return;
     }
+    if (!isRecordOwner(degree.instituteId, user)) {
+      res.status(403).json({ message: ACCESS_DENIED });
+      return;
+    }
 
     const updateData = { ...req.body };
+    delete updateData.instituteId;
+    delete updateData._id;
+    delete updateData.courseId;
 
     // Convert string fields to their proper types
     if (updateData.seatsAvailable) {
@@ -111,6 +123,15 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
     } = req.query;
 
     const query: any = {};
+
+    if (instituteOnly === 'true') {
+      const user = signedInUser(req);
+      if (user.userType !== 'EducationalInstitute') {
+        res.status(403).json({ message: ACCESS_DENIED });
+        return;
+      }
+      query.instituteId = user.id;
+    }
 
     applyRegexSearch(query, 'degreeName', searchQuery);
     if (status !== 'all') {
@@ -174,9 +195,14 @@ export const getDegreeById: AsyncRequestHandler = async (req, res, next) => {
 
 export const deleteDegree: AsyncRequestHandler = async (req, res, next) => {
   try {
+    const user = signedInUser(req);
     const degree = await Degree.findById(req.params.id);
     if (!degree) {
       res.status(404).json({ message: 'Degree not found' });
+      return;
+    }
+    if (!isRecordOwner(degree.instituteId, user)) {
+      res.status(403).json({ message: ACCESS_DENIED });
       return;
     }
 

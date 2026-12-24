@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import validator from "validator";
 import Degree from "../../models/Degree";
 import DegreeApplication from "../../models/DegreeApplication";
+import { signedInUser } from "../../middleware/requireAuth";
 
 interface ApplicationRequestBody {
   name: string;
@@ -69,6 +70,7 @@ export const submitApplication = async (req: Request, res: Response) => {
       degreeId,
       degreeName,
       institution,
+      userId: signedInUser(req).id,
       submissionDate: new Date(),
       status: "Submitted",
     };

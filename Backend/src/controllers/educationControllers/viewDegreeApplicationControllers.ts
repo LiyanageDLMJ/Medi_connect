@@ -1,11 +1,13 @@
 import { Request, Response, RequestHandler } from "express";
 import DegreeApplication from "../../models/DegreeApplication";
 import Degree from "../../models/Degree";
+import { signedInUser } from "../../middleware/requireAuth";
 import { HttpError } from "../../utils/httpError";
 import { MAX_PAGE_LIMIT, parsePagination, parseSearchTerm } from "../../utils/queryGuards";
 
 export const viewDegreeApplications: RequestHandler = async (req: Request, res: Response) => {
   try {
+    const instituteId = signedInUser(req).id;
     const { 
       status, 
       fromDate, 
@@ -14,8 +16,14 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       search 
     } = req.query;
 
+    // Scope strictly to degrees owned by this educational institute (TM-06-03)
+    const ownedDegrees = await Degree.find({ instituteId }).select('courseId degreeName');
+    const ownedCourseIds = ownedDegrees.map(d => d.courseId);
+
     // Build filter object
-    const filter: any = {};
+    const filter: any = {
+      degreeId: { $in: ownedCourseIds },
+    };
 
     // Status filter
     if (status) {
@@ -33,9 +41,10 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       }
     }
 
-    // Degree program filter
+    // Degree program filter (must stay within owned degrees)
     if (degreeId) {
-      filter.degreeId = Number(degreeId);
+      const requestedId = Number(degreeId);
+      filter.degreeId = ownedCourseIds.includes(requestedId) ? requestedId : -1;
     }
 
     // Search filter (name, email, or degree name)
@@ -86,7 +95,7 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       applications: transformedApplications,
       filters: {
         statuses,
-        degrees: degrees.map(d => ({
+        degrees: ownedDegrees.map(d => ({
           id: d.courseId,
           name: d.degreeName
         }))

@@ -7,6 +7,7 @@ import CvDoctorUpdate from '../models/CvUpdate';
 import JobApplication from '../models/JobApplication';
 import MedicalStudentCv from '../models/MedicalStudentCv';
 import { AuthenticatedRequest, AuthUser, requireAuth } from '../middleware/requireAuth';
+import { ALL_ROLES, requireRole } from '../middleware/requireRole';
 import { uploadLimiter } from '../middleware/rateLimiters';
 import { canReadApplicationCv, canReadChatFile, canReadUserCv } from '../services/fileAccess';
 import { cvPathForOwner, readCv, saveCv } from '../services/cvStorage';
@@ -18,7 +19,7 @@ import { HttpError } from '../utils/httpError';
  */
 
 const router = express.Router();
-router.use(requireAuth);
+router.use(requireAuth, requireRole(...ALL_ROLES));
 
 export const UPLOAD_ROOT = path.resolve(__dirname, '../../uploads');
 export const CHAT_FILE_PREFIX = '/files/chat/';

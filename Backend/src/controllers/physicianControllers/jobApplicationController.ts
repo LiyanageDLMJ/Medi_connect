@@ -4,6 +4,9 @@ import { parsePagination } from "../../utils/queryGuards";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
 import { signedInUser } from "../../middleware/requireAuth";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadApplicationCv } from "../../services/fileAccess";
 
 // Add a new job application
 export const addJobApplication = async (req: Request, res: Response) => {
@@ -56,11 +59,14 @@ export const addJobApplication = async (req: Request, res: Response) => {
   }
 };
 
-// Get all job applications
+// Get all job applications (scoped to jobs owned by the signed-in recruiter)
 export const getAllJobApplications = async (req: Request, res: Response) => {
   try {
+    const recruiterId = signedInUser(req).id;
+    const jobs = await Job.find({ recruiterId }).select("_id");
+    const jobIds = jobs.map((job) => job._id);
     const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
-    const applications = await JobApplication.find().skip(skip).limit(limit);
+    const applications = await JobApplication.find({ jobId: { $in: jobIds } }).skip(skip).limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
     console.error("Error fetching job applications:", error.message);
@@ -68,14 +74,18 @@ export const getAllJobApplications = async (req: Request, res: Response) => {
   }
 };
 
-// Get a single job application by ID
+// Get a single job application by ID (applicant or owning recruiter only)
 export const getJobApplicationById = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
     const application = await JobApplication.findById(id);
 
     if (!application) {
       return res.status(404).json({ message: "Application not found" });
+    }
+    if (!(await canReadApplicationCv(user, application))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
     }
 
     res.status(200).json(application);
@@ -85,16 +95,21 @@ export const getJobApplicationById = async (req: Request, res: Response) => {
   }
 };
 
-// Delete a job application by ID
+// Delete a job application by ID (applicant only)
 export const deleteJobApplication = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
-    const deletedApplication = await JobApplication.findByIdAndDelete(id);
+    const application = await JobApplication.findById(id);
 
-    if (!deletedApplication) {
+    if (!application) {
       return res.status(404).json({ message: "Application not found" });
     }
+    if (!isRecordOwner(application.userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
+    await JobApplication.findByIdAndDelete(id);
     res.status(200).json({ message: "Application deleted successfully" });
   } catch (error: any) {
     console.error("Error deleting job application:", error.message);
@@ -102,12 +117,12 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
   }
 };
 
-// Add a new endpoint to get applications by user email
+// Get applications belonging to the signed-in user
 export const getApplicationsByEmail = async (req: Request, res: Response) => {
   try {
-    const { email } = req.params;
+    const user = signedInUser(req);
     const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
-    const applications = await JobApplication.find({ email })
+    const applications = await JobApplication.find({ userId: user.id })
       .sort({ appliedDate: -1 })
       .skip(skip)
       .limit(limit);
@@ -121,10 +136,14 @@ export const getApplicationsByEmail = async (req: Request, res: Response) => {
   }
 };
 
-// Get all applications for a specific user
+// Get all applications for a specific user (self only)
 export const getUserApplications = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const userId = req.params.userId;
+    if (!isRecordOwner(userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
     const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const applications = await JobApplication.find({ userId })
       .populate('jobId') // <-- This will fetch the job details!

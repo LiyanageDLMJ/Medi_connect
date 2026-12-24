@@ -1,6 +1,9 @@
 import { Request, Response } from "express";
 import MedicalStudentCv from "../../models/MedicalStudentCv";
 import { signedInUser } from "../../middleware/requireAuth";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadUserCv } from "../../services/fileAccess";
 
 /**
  * Create or replace the signed-in student's CV
@@ -36,7 +39,11 @@ export const createMedicalCv = async (req: Request, res: Response) => {
  */
 export const getMedicalCvByUser = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { userId } = req.params;
+    if (!(await canReadUserCv(user, userId))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
     const cv = await MedicalStudentCv.findOne({ userId });
     if (!cv) return res.status(404).json({ message: "CV not found" });
     return res.json(cv);
@@ -47,13 +54,21 @@ export const getMedicalCvByUser = async (req: Request, res: Response) => {
 };
 
 /**
- * Update CV by id
+ * Update CV by id (owner only)
  */
 export const updateMedicalCv = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
-    const updated = await MedicalStudentCv.findByIdAndUpdate(id, req.body, { new: true });
-    if (!updated) return res.status(404).json({ message: "CV not found" });
+    const existing = await MedicalStudentCv.findById(id);
+    if (!existing) return res.status(404).json({ message: "CV not found" });
+    if (!isRecordOwner(existing.userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
+    const updateData = { ...req.body };
+    delete updateData.userId;
+    delete updateData._id;
+    const updated = await MedicalStudentCv.findByIdAndUpdate(id, updateData, { new: true });
     return res.json({ success: true, cv: updated });
   } catch (error) {
     console.error("Error updating Medical CV", error);
@@ -62,13 +77,18 @@ export const updateMedicalCv = async (req: Request, res: Response) => {
 };
 
 /**
- * Delete CV by id
+ * Delete CV by id (owner only)
  */
 export const deleteMedicalCv = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
-    const deleted = await MedicalStudentCv.findByIdAndDelete(id);
-    if (!deleted) return res.status(404).json({ message: "CV not found" });
+    const existing = await MedicalStudentCv.findById(id);
+    if (!existing) return res.status(404).json({ message: "CV not found" });
+    if (!isRecordOwner(existing.userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
+    await MedicalStudentCv.findByIdAndDelete(id);
     return res.json({ success: true, message: "CV deleted" });
   } catch (error) {
     console.error("Error deleting Medical CV", error);

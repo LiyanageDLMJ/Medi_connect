@@ -2,8 +2,10 @@ import express, { Request, Response } from 'express';
 import { searchJobs, getAllJobs, getJobById } from '../../controllers/physicianControllers/jobSearchController';
 import { validateQuery } from '../../middleware/c02Validation';
 import { jobSearchSchema } from '../../validation/c02Schemas';
+import { ALL_ROLES, requireRole } from '../../middleware/requireRole';
 
 const router = express.Router();
+router.use(requireRole(...ALL_ROLES));
 
 router.get('/jobs', validateQuery(jobSearchSchema), searchJobs);
 router.get('/viewJobs', getAllJobs);

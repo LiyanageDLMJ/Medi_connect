@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import User from '../src/models/UserModel';
 import Doctor from '../src/models/DoctorModel';
 import Recruiter from '../src/models/RecruiterModel';
+import EducationalInstitute from '../src/models/EducationalInstituteModel';
 import Job from '../src/models/Job';
 import JobApplication from '../src/models/JobApplication';
 
@@ -42,6 +43,11 @@ export const createRecruiter = (): Promise<any> =>
   Recruiter.create({
     email: `recruiter${++count}@example.com`, password: HASH, companyName: 'Test Hospital',
     companyType: 'hospital', position: 'HR', contactNumber: '0110000000',
+  });
+export const createInstitute = (): Promise<any> =>
+  EducationalInstitute.create({
+    name: `Institute ${++count}`, instituteName: `Institute ${count}`, email: `institute${count}@example.com`,
+    password: HASH, instituteType: 'medical_college', accreditation: 'UGC', establishedYear: 1990,
   });
 export const createJob = (recruiterId: unknown) =>
   Job.create({

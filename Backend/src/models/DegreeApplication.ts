@@ -11,6 +11,7 @@ export interface IDegreeApplication extends Document {
   degreeId: number;
   degreeName: string;
   institution: string;
+  userId?: string;
   submissionDate: Date;
   status: string;
   createdAt: Date;
@@ -27,6 +28,7 @@ const DegreeApplicationSchema: Schema = new Schema({
   degreeId: { type: Number, required: true },
   degreeName: { type: String, required: true },
   institution: { type: String, required: true },
+  userId: { type: String, required: false, index: true },
   submissionDate: { type: Date, default: Date.now },
   status: { type: String, default: 'Submitted' },
   createdAt: { type: Date, default: Date.now }

@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
 import { signedInUser } from '../../middleware/requireAuth';
+import { ACCESS_DENIED } from '../../middleware/requireRole';
+import { ownsJob } from '../../services/accessControl';
 import { parsePagination } from '../../utils/queryGuards';
 
 // Get all job applications
@@ -30,11 +32,19 @@ export const getApplications = async (req: Request, res: Response) => {
   }
 };
 
-// Mark application as viewed
+// Mark application as viewed (owning recruiter only)
 export const markAsViewed = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const recruiterId = signedInUser(req).id;
+
+    const existing = await JobApplication.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (!(await ownsJob(existing.jobId, recruiterId))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
     const application = await JobApplication.findByIdAndUpdate(
       id,
@@ -45,10 +55,6 @@ export const markAsViewed = async (req: Request, res: Response) => {
       },
       { new: true }
     );
-
-    if (!application) {
-      return res.status(404).json({ message: "Application not found" });
-    }
 
     res.status(200).json({
       message: "Application marked as viewed",
@@ -62,11 +68,20 @@ export const markAsViewed = async (req: Request, res: Response) => {
   }
 };
 
-// Update application status
+// Update application status (owning recruiter only)
 export const updateStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const recruiterId = signedInUser(req).id;
     const { status, recruiterFeedback } = req.body;
+
+    const existing = await JobApplication.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (!(await ownsJob(existing.jobId, recruiterId))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
     console.log('Updating application:', id, 'with status:', status);
 
@@ -79,10 +94,6 @@ export const updateStatus = async (req: Request, res: Response) => {
       },
       { new: true }
     ).populate('jobId', 'title hospitalName location');
-
-    if (!application) {
-      return res.status(404).json({ message: "Application not found" });
-    }
 
     res.status(200).json({
       message: "Application status updated successfully",

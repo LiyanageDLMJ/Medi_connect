@@ -4,12 +4,14 @@ import User from '../models/UserModel';
 import upload from '../middleware/profilePhotoUpload';
 import { profileUploadLimiter } from '../middleware/rateLimiters';
 import { signedInUser } from '../middleware/requireAuth';
+import { ALL_ROLES, rejectRoleChange, requireRole } from '../middleware/requireRole';
 import { deletePhoto, savePhoto } from '../services/photoStorage';
 import { SENSITIVE_FIELDS, toPublicProfile } from '../utils/sensitiveFields';
 import { stripSensitiveProfileFields, validateBody } from '../middleware/c02Validation';
 import { profileUpdateSchema } from '../validation/c02Schemas';
 
 const router = express.Router();
+router.use(requireRole(...ALL_ROLES));
 
 // Get current user's profile
 router.get('/', async (req: Request, res: Response) => {
@@ -49,13 +51,14 @@ router.get('/:userId', async (req: Request, res: Response) => {
 });
 
 // Update profile (with Cloudinary photo upload)
-router.put('/', profileUploadLimiter, upload.single('photo'), stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
+router.put('/', profileUploadLimiter, upload.single('photo'), rejectRoleChange, stripSensitiveProfileFields, validateBody(profileUpdateSchema), async (req: Request, res: Response) => {
   try {
     const userId = signedInUser(req).id;
     
     const updateData: any = { ...req.body };
     // Password and reset data change only through the password reset flow
     SENSITIVE_FIELDS.forEach((field) => delete updateData[field]);
+    delete updateData.userType; // C-06 (TM-06-01): defense in depth — role is immutable
     console.log('Profile update request for user', userId, 'with data:', updateData); // DEBUG LOG
     console.log('Contact number in request:', updateData.contactNumber); // DEBUG LOG for contact number
     

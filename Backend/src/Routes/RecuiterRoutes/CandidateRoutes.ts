@@ -10,8 +10,10 @@ import {
   getCandidateById,
   advancedSearch,
 } from "../../controllers/RecuiterControllers/candidateController";
+import { requireRole } from "../../middleware/requireRole";
 
 const router = express.Router();
+router.use(requireRole("Recruiter"));
 
 // LIST + FILTER
 router.get("/", getAllCandidates);

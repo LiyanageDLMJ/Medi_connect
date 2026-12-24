@@ -6,8 +6,10 @@ import {
 } from '../../controllers/RecuiterControllers/jobApplicationControllerByRecuiter';
 import { validateBody } from '../../middleware/c02Validation';
 import { applicationStatusSchema } from '../../validation/c02Schemas';
+import { requireRole } from '../../middleware/requireRole';
 
 const router = express.Router();
+router.use(requireRole('Recruiter'));
 
 // Get all applications
 router.get('/getApplications', getApplications as RequestHandler);
