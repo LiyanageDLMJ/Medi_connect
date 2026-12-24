@@ -1,6 +1,7 @@
 import express, { Request, Response } from "express";
 import upload from "../../middleware/multerConfig"; // Import multer configuration
 import { uploadLimiter } from "../../middleware/rateLimiters";
+import { CANDIDATE_ROLES, requireRole } from "../../middleware/requireRole";
 import {
   addJobApplication,
   getAllJobApplications,

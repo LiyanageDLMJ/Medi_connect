@@ -9,6 +9,7 @@ import {
 } from '../../controllers/educationControllers/degreeListingController';
 import {imageUpload} from '../../middleware/multerConfig'; // Import the imageUpload middleware
 import { uploadLimiter } from '../../middleware/rateLimiters';
+import { ALL_ROLES, requireRole } from '../../middleware/requireRole';
 
 // Define a type for async route handlers
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;

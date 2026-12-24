@@ -7,6 +7,7 @@ import CvDoctorUpdate from '../models/CvUpdate';
 import JobApplication from '../models/JobApplication';
 import MedicalStudentCv from '../models/MedicalStudentCv';
 import { AuthenticatedRequest, AuthUser, requireAuth } from '../middleware/requireAuth';
+import { ALL_ROLES, requireRole } from '../middleware/requireRole';
 import { uploadLimiter } from '../middleware/rateLimiters';
 import { canReadApplicationCv, canReadChatFile, canReadUserCv } from '../services/fileAccess';
 import { cvPathForOwner, readCv, saveCv } from '../services/cvStorage';

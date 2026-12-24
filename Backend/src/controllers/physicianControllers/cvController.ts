@@ -3,8 +3,11 @@ import CvDoctorUpdate from '../../models/CvUpdate';
 import { supabase } from "../../utils/supabase";
 import { cvPathForOwner } from "../../services/cvStorage";
 import { signedInUser } from "../../middleware/requireAuth";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
 import { HttpError } from "../../utils/httpError";
 import { parseSearchTerm } from "../../utils/queryGuards";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadUserCv } from "../../services/fileAccess";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;

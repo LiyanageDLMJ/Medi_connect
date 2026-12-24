@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
 import { signedInUser } from '../../middleware/requireAuth';
+import { ACCESS_DENIED } from '../../middleware/requireRole';
+import { ownsJob } from '../../services/accessControl';
 import { parsePagination } from '../../utils/queryGuards';
 
 // Get all job applications

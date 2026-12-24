@@ -2,6 +2,7 @@ import express from 'express';
 import User, { isUserType, USER_TYPES } from '../models/UserModel';
 import { HttpError } from '../utils/httpError';
 import { parsePagination, parseSearchTerm } from '../utils/queryGuards';
+import { ALL_ROLES, requireRole } from '../middleware/requireRole';
 
 const router = express.Router();
 router.use(requireRole(...ALL_ROLES));

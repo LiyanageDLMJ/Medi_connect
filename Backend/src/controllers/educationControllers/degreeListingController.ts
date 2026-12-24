@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import Degree, { IDegree } from '../../models/Degree';
+import { signedInUser } from '../../middleware/requireAuth';
+import { ACCESS_DENIED } from '../../middleware/requireRole';
+import { isRecordOwner } from '../../services/accessControl';
 import { parseTuitionFee } from '../../utils/degreeUtils';
 import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 

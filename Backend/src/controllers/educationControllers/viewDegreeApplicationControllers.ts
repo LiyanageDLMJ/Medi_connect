@@ -1,6 +1,7 @@
 import { Request, Response, RequestHandler } from "express";
 import DegreeApplication from "../../models/DegreeApplication";
 import Degree from "../../models/Degree";
+import { signedInUser } from "../../middleware/requireAuth";
 import { HttpError } from "../../utils/httpError";
 import { MAX_PAGE_LIMIT, parsePagination, parseSearchTerm } from "../../utils/queryGuards";
 
