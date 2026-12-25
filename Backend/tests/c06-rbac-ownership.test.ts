@@ -262,8 +262,64 @@ describe('TM-06-03 record-level ownership checks', () => {
 
     expect((await CvDoctorUpdate.findById(cv._id))?.yourName).toBe('Dr Test');
     await request(app).get(`/CvdoctorUpdate/getCvByUserId/${owner._id}`).set('Authorization', bearer(owner)).expect(200);
+    await request(app)
+      .put(`/CvdoctorUpdate/ReplaceCv/${cv._id}`)
+      .set('Authorization', bearer(owner))
+      .send({ ...cv.toObject(), yourName: 'Dr Replaced', userId: String(otherDoctor._id) })
+      .expect(200);
+    expect((await CvDoctorUpdate.findById(cv._id))?.yourName).toBe('Dr Replaced');
     await request(app).patch(`/CvdoctorUpdate/updateCv/${cv._id}`).set('Authorization', bearer(owner)).send({ yourName: 'Dr Updated', userId: String(otherDoctor._id) }).expect(200);
     expect(String((await CvDoctorUpdate.findById(cv._id))?.userId)).toBe(String(owner._id));
+
+    const storageHost = process.env.APPROVED_STORAGE_HOST
+      ?? new URL(process.env.SUPABASE_URL ?? 'https://example-project.supabase.co').hostname;
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(Buffer.from('%PDF-1.4 test file'), { status: 200 }),
+    );
+    try {
+      const created = await request(app)
+        .post('/CvdoctorUpdate/addDoctorCv')
+        .set('Authorization', bearer(owner))
+        .send({
+          resumeRawUrl: `https://${storageHost}/storage/v1/object/cvdata/x/created.pdf`,
+          yourName: 'Dr Created',
+          professionalTitle: 'MD',
+          currentLocation: 'Colombo',
+          careerSummary: 'Summary',
+          contactPhone: '0770000000',
+          contactEmail: 'created@example.com',
+          medicalDegree: 'MBBS',
+          university: 'UOC',
+          specialization: 'Cardiology',
+          experience: '5 years',
+          medicalLicenseNumber: 'ML-456',
+          medicalLicenseIssuer: 'SLMC',
+          jobTitle: 'Physician',
+          hospitalInstitution: 'General Hospital',
+          employmentPeriod: '2020-2025',
+          certificationInput: 'not-json',
+          userId: String(otherDoctor._id),
+        })
+        .expect(201);
+      expect(String(created.body.data.userId)).toBe(String(owner._id));
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('finds legacy Doctor CV records by the owner email when they have no userId', async () => {
+    const owner = await createDoctor();
+    const cv = await createDoctorCv(owner._id);
+    await CvDoctorUpdate.updateOne(
+      { _id: cv._id },
+      { $unset: { userId: 1 }, $set: { contactEmail: owner.email } },
+    );
+
+    const response = await request(app)
+      .get(`/CvdoctorUpdate/getCvByUserId/${owner._id}`)
+      .set('Authorization', bearer(owner))
+      .expect(200);
+    expect(response.body.cvData.contactEmail).toBe(owner.email);
   });
 
   it('allows only the owning Medical Student (or applied Recruiter) to read, and only owner to alter CV', async () => {
@@ -284,7 +340,48 @@ describe('TM-06-03 record-level ownership checks', () => {
 
     await request(app).get(`/medicalStudentCv/${owner._id}`).set('Authorization', bearer(owner)).expect(200);
     await request(app).get(`/medicalStudentCv/${owner._id}`).set('Authorization', bearer(recruiter)).expect(200);
+    await request(app)
+      .put(`/medicalStudentCv/${cv._id}`)
+      .set('Authorization', bearer(owner))
+      .send({ fullName: 'Updated Student', userId: String(otherStudent._id) })
+      .expect(200);
+    expect((await MedicalStudentCv.findById(cv._id))?.fullName).toBe('Updated Student');
+    expect(String((await MedicalStudentCv.findById(cv._id))?.userId)).toBe(String(owner._id));
     await request(app).delete(`/medicalStudentCv/${cv._id}`).set('Authorization', bearer(owner)).expect(200);
+  });
+
+  it('creates a Medical Student CV for the signed-in owner after validating its stored PDF', async () => {
+    const owner = await createStudent();
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(Buffer.from('%PDF-1.4 test file'), { status: 200 }),
+    );
+
+    try {
+      const response = await request(app)
+        .post('/medicalStudentCv')
+        .set('Authorization', bearer(owner))
+        .send({
+          userId: String(owner._id),
+          data: {
+            fullName: 'Student Test',
+            email: 'student@example.com',
+            phone: '0770000001',
+            location: 'Kandy',
+            degree: 'MBBS',
+            university: 'UOP',
+            graduationYear: 2027,
+            specialization: 'Surgery',
+            experienceYears: 1,
+            resumeRawUrl: 'https://example-project.supabase.co/storage/v1/object/cvdata/x/student.pdf',
+          },
+        })
+        .expect(201);
+
+      expect(String(response.body.cv.userId)).toBe(String(owner._id));
+      expect((await MedicalStudentCv.findOne({ userId: owner._id }))?.fullName).toBe('Student Test');
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   it('isolates job listings and applications between Recruiters', async () => {
@@ -316,7 +413,10 @@ describe('TM-06-03 record-level ownership checks', () => {
 
     // Owning Recruiter A can access and update status
     await request(app).get(`/JobApplication/getApplication/${appA._id}`).set('Authorization', bearer(recruiterA)).expect(200);
+    await request(app).patch(`/jobApplicationControl/markAsViewed/${appA._id}`).set('Authorization', bearer(recruiterA)).expect(200);
     await request(app).patch(`/jobApplicationControl/updateStatus/${appA._id}`).set('Authorization', bearer(recruiterA)).send({ status: 'in-review' }).expect(200);
+    await request(app).delete(`/JobPost/deleteJobs/${jobA._id}`).set('Authorization', bearer(recruiterA)).expect(200);
+    expect(await Job.findById(jobA._id)).toBeNull();
   });
 
   it('prevents a candidate from reading or deleting another candidate’s job application', async () => {
@@ -367,6 +467,66 @@ describe('TM-06-03 record-level ownership checks', () => {
     // Querying another institute's degreeId returns nothing
     const crossQuery = await request(app).get(`/viewDegreeApplications/view?degreeId=${degreeB.courseId}`).set('Authorization', bearer(instA)).expect(200);
     expect(crossQuery.body.applications).toEqual([]);
+  });
+
+  it('creates, filters, updates, and deletes degrees for the owning institute', async () => {
+    const institute = await createInstitute();
+    const deadline = futureDate();
+    const created = await request(app)
+      .post('/degrees/postDegree')
+      .set('Authorization', bearer(institute))
+      .send({
+        degreeName: 'MSc Cardiology',
+        institution: 'Test University',
+        status: 'Open',
+        mode: 'Online',
+        applicationDeadline: deadline.toISOString(),
+        eligibility: 'Medical degree',
+        seatsAvailable: '10',
+        applicantsApplied: '0',
+        duration: '2 years',
+        tuitionFee: '$10000',
+        description: 'Postgraduate degree',
+        skillsRequired: 'Clinical experience',
+        perks: 'Scholarship',
+      })
+      .expect(201);
+
+    const filterUrl = `/degrees/viewDegrees?searchQuery=Cardiology&status=Open&mode=Online&duration=2%20years&tuitionFee=upTo10000&startDate=${new Date().toISOString()}&endDate=${new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString()}&instituteOnly=true`;
+    const filtered = await request(app).get(filterUrl).set('Authorization', bearer(institute)).expect(200);
+    expect(filtered.body.degrees.map((degree: any) => degree._id)).toContain(created.body._id);
+    await request(app).get('/degrees/filters').set('Authorization', bearer(institute)).expect(200);
+    await request(app).get(`/degrees/viewDegrees/${created.body._id}`).set('Authorization', bearer(institute)).expect(200);
+
+    await request(app)
+      .put(`/degrees/updateDegree/${created.body._id}`)
+      .set('Authorization', bearer(institute))
+      .send({ degreeName: 'Updated Cardiology', instituteId: String(new Types.ObjectId()) })
+      .expect(200);
+    expect(String((await Degree.findById(created.body._id))?.instituteId)).toBe(String(institute._id));
+
+    await request(app).delete(`/degrees/deleteDegree/${created.body._id}`).set('Authorization', bearer(institute)).expect(200);
+    expect(await Degree.findById(created.body._id)).toBeNull();
+  });
+
+  it('accepts a degree application from a signed-in candidate and increments the application count', async () => {
+    const [institute, student] = [await createInstitute(), await createStudent()];
+    const degree = await createDegree(String(institute._id));
+
+    await request(app)
+      .post('/degreeApplications/apply')
+      .set('Authorization', bearer(student))
+      .send({
+        name: 'Applicant Student',
+        email: 'applicant@example.com',
+        degreeId: degree.courseId,
+        degreeName: degree.degreeName,
+        institution: degree.institution,
+      })
+      .expect(201);
+
+    expect(await DegreeApplication.countDocuments({ userId: String(student._id) })).toBe(1);
+    expect((await Degree.findById(degree._id))?.applicantsApplied).toBe(1);
   });
 });
 
