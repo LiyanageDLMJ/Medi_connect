@@ -268,6 +268,7 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
   it('enforces search escaping, length cap, and pagination across degree, candidate, CV, job, and application routes', async () => {
     const [doctor, recruiter, institute] = [await createDoctor(), await createRecruiter(), await createInstitute()];
     const auth = bearer(recruiter);
+    const doctorAuth = bearer(doctor);
     const instituteAuth = bearer(institute);
     const tooLong = 'a'.repeat(MAX_SEARCH_LENGTH + 1);
 
@@ -343,8 +344,8 @@ describe('TM-05-02 search escaping, length cap, and pagination cap', () => {
     await request(app).get('/JobPost/viewJobs').set('Authorization', auth).expect(200);
     await request(app).get('/JobPost/viewAllJobs').set('Authorization', auth).expect(200);
     await request(app).get('/JobApplication/getApplications').set('Authorization', auth).expect(200);
-    await request(app).get(`/JobApplication/user/${doctor._id}`).set('Authorization', auth).expect(200);
-    await request(app).get('/JobApplication/doctor@example.com').set('Authorization', auth).expect(200);
+    await request(app).get(`/JobApplication/user/${doctor._id}`).set('Authorization', doctorAuth).expect(200);
+    await request(app).get('/JobApplication/doctor@example.com').set('Authorization', doctorAuth).expect(200);
     await request(app).get('/jobApplicationControl/getApplications').set('Authorization', auth).expect(200);
   });
 });
