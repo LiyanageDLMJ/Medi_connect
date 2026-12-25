@@ -4,6 +4,7 @@ import Message from '../models/MessageModel';
 import { signedInUser } from '../middleware/requireAuth';
 import { ACCESS_DENIED, ALL_ROLES, requireRole } from '../middleware/requireRole';
 import { isConversationMember } from '../services/accessControl';
+import { auditMutation, auditRequest } from '../utils/auditLog';
 import { parsePagination } from '../utils/queryGuards';
 
 const router = express.Router();
@@ -34,7 +35,7 @@ router.get('/', async (req, res) => {
     const msgs = await Message.find(filter).sort({ createdAt: 1 }).skip(skip).limit(limit);
     res.json(msgs);
   } catch (err) {
-    console.error('Fetch messages error', err);
+    console.error('Fetch messages error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -44,14 +45,18 @@ router.post('/', async (req, res) => {
   try {
     const me = signedInUser(req).id;
     const { receiverId, content, fileUrl, fileType } = req.body ?? {};
-    if (!isValidObjectId(receiverId)) {
-      return res.status(400).json({ message: 'Invalid receiver ID format' });
-    }
-    // Sender is always taken from the verified session token (ignores any client-supplied senderId)
-    const msg = await Message.create({ senderId: me, receiverId, content, fileUrl, fileType });
+    const senderId = signedInUser(req).id;
+    const msg = await auditMutation(
+      req,
+      { action: 'message_create', targetId: typeof receiverId === 'string' ? receiverId : null },
+      async (session) => {
+        const [created] = await Message.create([{ senderId, receiverId, content, fileUrl, fileType }], { session });
+        return created;
+      },
+    );
     res.status(201).json(msg);
   } catch (err) {
-    console.error('Save message error', err);
+    console.error('Save message error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -67,19 +72,26 @@ router.delete('/:id', async (req, res) => {
       return res.status(400).json({ message: 'Invalid message ID format' });
     }
 
-    const msg = await Message.findById(id);
-    if (!msg) {
+    const existing = await Message.findById(id);
+    if (!existing) {
+      await auditRequest(req, { action: 'message_delete', result: 'failure', targetId: id });
       return res.status(404).json({ message: 'Message not found' });
     }
-    if (!isConversationMember(msg, user)) {
+    if (!isConversationMember(existing, user)) {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
-    await Message.findByIdAndDelete(id);
-    console.log(`Message ${id} deleted successfully`);
+    await auditMutation(
+      req,
+      { action: 'message_delete', targetId: id },
+      (session) => Message.findOneAndDelete({
+        _id: id,
+        $or: [{ senderId: user.id }, { receiverId: user.id }],
+      }, { session }),
+    );
     res.json({ message: 'Message deleted successfully' });
   } catch (err) {
-    console.error('Delete message error:', err);
+    console.error('Delete message error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -92,10 +104,14 @@ router.delete('/', async (req, res) => {
     return res.status(400).json({ message: 'Valid user2 is required' });
   }
   try {
-    const result = await Message.deleteMany(conversationBetween(me, user2));
+    const result = await auditMutation(
+      req,
+      { action: 'conversation_delete', targetId: String(user2) },
+      (session) => Message.deleteMany(conversationBetween(me, String(user2)), { session }),
+    );
     res.json({ message: 'Chat cleared', deletedCount: result.deletedCount });
   } catch (err) {
-    console.error('Clear chat error', err);
+    console.error('Clear chat error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -127,7 +143,7 @@ router.get('/latest', async (req, res) => {
     ]);
     res.json(latest);
   } catch (err) {
-    console.error('Fetch latest messages error', err);
+    console.error('Fetch latest messages error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });

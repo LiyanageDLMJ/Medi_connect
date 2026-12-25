@@ -10,8 +10,9 @@ import { AuthenticatedRequest, AuthUser, requireAuth } from '../middleware/requi
 import { ALL_ROLES, CANDIDATE_ROLES, requireRole } from '../middleware/requireRole';
 import { uploadLimiter } from '../middleware/rateLimiters';
 import { canReadApplicationCv, canReadChatFile, canReadUserCv } from '../services/fileAccess';
-import { cvPathForOwner, readCv, saveCv } from '../services/cvStorage';
+import { cvPathForOwner, readCv, removeCv, saveCv } from '../services/cvStorage';
 import { HttpError } from '../utils/httpError';
+import { auditRequest } from '../utils/auditLog';
 
 /*
  * The only way to reach an uploaded file. Every route needs a signed-in user and
@@ -64,7 +65,14 @@ router.post(
   cvUpload.single('cv'),
   handle(async (req, res) => {
     if (!req.file) throw new HttpError(400, 'A CV file is required.');
-    res.status(201).json({ resumeRawUrl: await saveCv(req.user.id, req.file.buffer) });
+    const resumeRawUrl = await saveCv(req.user.id, req.file.buffer);
+    try {
+      await auditRequest(req, { action: 'cv_file_upload', result: 'success', targetId: req.user.id });
+    } catch (error) {
+      await removeCv(resumeRawUrl, req.user.id);
+      throw error;
+    }
+    res.status(201).json({ resumeRawUrl });
   })
 );
 
@@ -73,7 +81,10 @@ router.get(
   '/cv/:userId',
   handle(async (req, res) => {
     const { userId } = req.params;
-    if (!Types.ObjectId.isValid(userId) || !(await canReadUserCv(req.user, userId))) throw notAvailable();
+    if (!Types.ObjectId.isValid(userId) || !(await canReadUserCv(req.user, userId))) {
+      await auditRequest(req, { action: 'file_access', result: 'denied', targetId: null });
+      throw notAvailable();
+    }
 
     const cv =
       (await CvDoctorUpdate.findOne({ userId }).sort({ createdAt: -1 }).lean()) ||
@@ -93,7 +104,10 @@ router.get(
   handle(async (req, res) => {
     const { id } = req.params;
     const application = Types.ObjectId.isValid(id) ? await JobApplication.findById(id).lean() : null;
-    if (!application || !(await canReadApplicationCv(req.user, application))) throw notAvailable();
+    if (!application || !(await canReadApplicationCv(req.user, application))) {
+      await auditRequest(req, { action: 'file_access', result: 'denied', targetId: null });
+      throw notAvailable();
+    }
     sendLocalFile(res, UPLOAD_ROOT, application.cv, 'cv.pdf');
   })
 );
@@ -104,7 +118,10 @@ router.get(
   handle(async (req, res) => {
     const { filename } = req.params;
     const match = /^([0-9a-f]{24})-[0-9a-f-]{36}\.[a-z]{3,4}$/.exec(filename);
-    if (!match || !(await canReadChatFile(req.user, match[1], CHAT_FILE_PREFIX + filename))) throw notAvailable();
+    if (!match || !(await canReadChatFile(req.user, match[1], CHAT_FILE_PREFIX + filename))) {
+      await auditRequest(req, { action: 'file_access', result: 'denied', targetId: null });
+      throw notAvailable();
+    }
     sendLocalFile(res, path.join(UPLOAD_ROOT, 'chat'), filename, filename.slice(25));
   })
 );

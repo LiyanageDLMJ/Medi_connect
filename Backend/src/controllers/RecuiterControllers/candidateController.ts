@@ -53,15 +53,12 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
       }
     }
 
-    console.log('Filter being applied:', filter); // Debug log
 
     const docs = await CvDoctorUpdate.find(filter)
       .limit(limit)
       .skip(skip)
       .sort({ createdAt: -1 })
       .lean();
-
-    console.log(`Found ${docs.length} candidates`); // Debug log
 
     const enhancedDocs = docs.map(doc => {
       const resumeUrl = getResumeUrl((doc as any).resumeRawUrl || '');
@@ -82,7 +79,6 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
             }
           }
         } catch (error) {
-          console.warn('Error parsing graduation date:', doc.graduationDate);
           graduationYear = 'N/A';
         }
       }
@@ -100,8 +96,6 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
 
     const total = await CvDoctorUpdate.countDocuments(filter);
 
-    console.log('Sending response with', enhancedDocs.length, 'candidates'); // Debug log
-
     res.status(200).json({
       success: true,
       data: enhancedDocs,
@@ -112,7 +106,7 @@ export const getAllCandidates: RequestHandler = async (req: Request, res: Respon
       },
     });
   } catch (err: any) {
-    console.error('Error in getAllCandidates:', err);
+    console.error('Error in getAllCandidates:', err instanceof Error ? err.name : 'unknown error');
     next(err);
   }
 };
@@ -308,10 +302,9 @@ export const compareCandidates: RequestHandler = async (req: Request, res: Respo
 export const getAvailableSpecialties: RequestHandler = async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const specs = await CvDoctorUpdate.distinct(SPECIALTY_FIELD);
-    console.log('Available specialties:', specs); // Debug log
     res.status(200).json({ success: true, data: specs.filter(Boolean).sort() });
   } catch (err: any) {
-    console.error('Error fetching specialties:', err);
+    console.error('Error fetching specialties:', err instanceof Error ? err.name : 'unknown error');
     next(err);
   }
 };
@@ -319,7 +312,6 @@ export const getAvailableSpecialties: RequestHandler = async (_req: Request, res
 export const getAvailableGraduationYears: RequestHandler = async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const years = await CvDoctorUpdate.distinct(YEAR_FIELD);
-    console.log('Available graduation years:', years); // Debug log
     // Keep only non-empty string values; this narrows the type to string[]
     const validYears: string[] = years.filter(
       (y): y is string => typeof y === 'string' && y.trim() !== ''
@@ -332,7 +324,7 @@ export const getAvailableGraduationYears: RequestHandler = async (_req: Request,
     });
     res.status(200).json({ success: true, data: sorted });
   } catch (err: any) {
-    console.error('Error fetching graduation years:', err);
+    console.error('Error fetching graduation years:', err instanceof Error ? err.name : 'unknown error');
     next(err);
   }
 };

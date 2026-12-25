@@ -7,6 +7,7 @@ import { AuthenticatedRequest, requireAuth } from '../middleware/requireAuth';
 import { uploadLimiter } from '../middleware/rateLimiters';
 import { HttpError } from '../utils/httpError';
 import { CHAT_FILE_PREFIX, UPLOAD_ROOT } from './FileRoutes';
+import { auditRequest } from '../utils/auditLog';
 
 const router = express.Router();
 
@@ -39,9 +40,21 @@ const upload = multer({
 
 // Chat files stay in private storage. FileRoutes serves them to the two
 // people in the conversation only.
-router.post('/upload', requireAuth, uploadLimiter, upload.single('file'), (req, res) => {
+router.post('/upload', requireAuth, upload.single('file'), async (req, res) => {
   if (!req.file) {
     res.status(400).json({ message: 'File missing' });
+    return;
+  }
+  try {
+    await auditRequest(req, { action: 'chat_file_upload', result: 'success', targetId: null });
+  } catch {
+    try {
+      await fs.promises.unlink(req.file.path);
+    } catch {
+      res.status(500).json({ message: 'Upload could not be completed.' });
+      return;
+    }
+    res.status(500).json({ message: 'Upload could not be completed.' });
     return;
   }
   res.json({ fileUrl: CHAT_FILE_PREFIX + req.file.filename });

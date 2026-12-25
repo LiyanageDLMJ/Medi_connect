@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import validator from "validator";
 import Degree from "../../models/Degree";
 import DegreeApplication from "../../models/DegreeApplication";
+import { auditMutation } from "../../utils/auditLog";
 import { signedInUser } from "../../middleware/requireAuth";
 
 interface ApplicationRequestBody {
@@ -75,15 +76,21 @@ export const submitApplication = async (req: Request, res: Response) => {
       status: "Submitted",
     };
 
-    const savedApplication = await DegreeApplication.create(applicationData);
-
-    // Update degree statistics
-    await Degree.findOneAndUpdate(
-      { courseId: degreeId },
-      {
-        $inc: { applicantsApplied: 1 },
-        $set: { updatedAt: new Date() },
-      }
+    const savedApplication = await auditMutation(
+      req,
+      { action: 'degree_application_create', targetId: String(degreeId) },
+      async (session) => {
+        const [application] = await DegreeApplication.create([applicationData], { session });
+        await Degree.findOneAndUpdate(
+          { courseId: degreeId },
+          {
+            $inc: { applicantsApplied: 1 },
+            $set: { updatedAt: new Date() },
+          },
+          { session },
+        );
+        return application;
+      },
     );
 
     return res.status(201).json({
@@ -97,7 +104,7 @@ export const submitApplication = async (req: Request, res: Response) => {
       },
     });
   } catch (error: unknown) {
-    console.error("Error submitting application:", error);
+    console.error("Error submitting application:", error instanceof Error ? error.name : 'unknown error');
     return res.status(500).json({
       success: false,
       message: "An error occurred while processing your application"

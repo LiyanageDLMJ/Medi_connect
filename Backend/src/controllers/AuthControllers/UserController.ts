@@ -16,6 +16,7 @@ import {
 } from '../../services/passwordReset';
 import { issueSessionToken, SESSION_LIFETIME_SECONDS } from '../../services/sessionToken';
 import { SENSITIVE_FIELDS } from '../../utils/sensitiveFields';
+import { auditMutation, auditRequest, buildAuditEvent, writeAuditEvent } from '../../utils/auditLog';
 
 const INVALID_LOGIN = 'Incorrect email or password.';
 const RESET_REQUESTED = 'If an account exists for this email, a password reset link has been sent to it.';
@@ -35,7 +36,6 @@ const REQUIRED_PROFILE_FIELDS: Record<UserType, string[]> = {
   EducationalInstitute: ['name', 'instituteType', 'accreditation', 'establishedYear'],
 };
 
-// The registration form sends snake_case role names
 const USER_TYPE_ALIASES: Record<string, UserType> = {
   doctor: 'Doctor',
   medical_student: 'MedicalStudent',
@@ -60,16 +60,20 @@ export const register = async (req: Request, res: Response) => {
   const { email, password, confirmPassword, userType: requestedType, ...profileFields } = req.body ?? {};
 
   if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || typeof requestedType !== 'string') {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: 'All fields are required' });
   }
   if (password !== confirmPassword) {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: 'Passwords do not match' });
   }
   if (!meetsPasswordPolicy(password)) {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: PASSWORD_RULE });
   }
   const userType = toUserType(requestedType);
   if (!userType) {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: 'Invalid user type' });
   }
 
@@ -83,11 +87,13 @@ export const register = async (req: Request, res: Response) => {
 
   const missingFields = REQUIRED_PROFILE_FIELDS[userType].filter((field) => isMissing(profileFields[field]));
   if (missingFields.length > 0) {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: `Missing required fields for ${userType}`, missingFields });
   }
 
   const normalizedEmail = normalizeEmail(email);
   if (await User.exists({ email: normalizedEmail })) {
+    await auditRequest(req, { action: 'registration', result: 'denied', targetId: null });
     return res.status(400).json({ message: 'Email is already registered' });
   }
 
@@ -99,7 +105,15 @@ export const register = async (req: Request, res: Response) => {
     userType,
   });
   try {
-    await newUser.save();
+    await auditMutation(
+      req,
+      { action: 'registration', targetId: String(newUser._id) },
+      async (session) => {
+        await newUser.save({ session });
+        return newUser;
+      },
+      { actorId: String(newUser._id), actorRole: newUser.userType },
+    );
   } catch (err) {
     if (err instanceof Error && err.name === 'ValidationError') {
       return res.status(400).json({ message: 'Some details are not valid. Please check the form.' });
@@ -116,14 +130,22 @@ export const register = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
-    return res.status(400).json({ message: 'Email and password are required' });
+    await auditRequest(req, { action: 'sign_in', result: 'denied', targetId: null });
+    return res.status(401).json({ message: INVALID_LOGIN });
   }
 
   const user = await User.findOne({ email: normalizeEmail(email) }).select('+password');
   const isPasswordCorrect = await passwordMatches(password, user?.password);
   if (!user || !isPasswordCorrect || !isUserType(user.userType)) {
+    await auditRequest(req, { action: 'sign_in', result: 'denied', targetId: null });
     return res.status(401).json({ message: INVALID_LOGIN });
   }
+
+  await writeAuditEvent({
+    ...buildAuditEvent(req, { action: 'sign_in', result: 'success', targetId: String(user._id) }),
+    actorId: String(user._id),
+    actorRole: user.userType,
+  });
 
   const sessionUser = { id: String(user._id), userType: user.userType };
   return res.status(200).json({
@@ -134,32 +156,37 @@ export const login = async (req: Request, res: Response) => {
   });
 };
 
-// Browsers never send the fragment to a server, so the token stays out of logs.
 const resetLinkFor = (token: string) => `${getConfig().frontendUrl}/reset-password#token=${token}`;
 
 export const forgotPassword = async (req: Request, res: Response) => {
   const { email } = req.body ?? {};
   if (typeof email !== 'string' || !email.trim()) {
+    await auditRequest(req, { action: 'password_reset_request', result: 'denied', targetId: null });
     return res.status(400).json({ message: 'Email is required' });
   }
   if (!isEmailEnabled()) {
+    await auditRequest(req, { action: 'password_reset_request', result: 'failure', targetId: null });
     return res.status(503).json({ message: 'Password reset is not available right now.' });
   }
 
   const user = await User.findOne({ email: normalizeEmail(email) }).select('email').lean();
   if (user) {
-    const token = await createResetToken(user._id);
+    const token = await createResetToken(user._id, req);
     if (token) {
-      // Not awaited, so the reply time does not reveal that the account exists or is cooling down.
       void sendPasswordResetEmail({
         to: user.email,
         resetLink: resetLinkFor(token),
         expiresInMinutes: RESET_LINK_LIFETIME_MINUTES,
       }).catch((err: unknown) => {
-        // The error text can contain the email address.
         console.error('Password reset email could not be sent:', err instanceof Error ? err.name : 'unknown error');
       });
     }
+  } else {
+    await auditRequest(req, {
+      action: 'password_reset_request',
+      result: 'success',
+      targetId: null,
+    });
   }
   return res.status(200).json({ message: RESET_REQUESTED });
 };
@@ -167,13 +194,15 @@ export const forgotPassword = async (req: Request, res: Response) => {
 export const resetPassword = async (req: Request, res: Response) => {
   const { token, newPassword } = req.body ?? {};
   if (!isResetTokenFormat(token)) {
+    await auditRequest(req, { action: 'password_reset', result: 'denied', targetId: null });
     return res.status(400).json({ message: INVALID_RESET_LINK });
   }
   if (!meetsPasswordPolicy(newPassword)) {
+    await auditRequest(req, { action: 'password_reset', result: 'denied', targetId: null });
     return res.status(400).json({ message: PASSWORD_RULE });
   }
 
-  const isReset = await redeemResetToken(token, await hashPassword(newPassword));
+  const isReset = await redeemResetToken(token, await hashPassword(newPassword), req);
   if (!isReset) {
     return res.status(400).json({ message: INVALID_RESET_LINK });
   }

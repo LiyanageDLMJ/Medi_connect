@@ -33,10 +33,9 @@ router.get('/', async (req, res) => {
     res.json(users);
   } catch (err) {
     if (err instanceof HttpError) {
-      res.status(err.status).json({ message: err.message });
-      return;
+      return res.status(err.status).json({ message: err.message });
     }
-    console.error('User list error', err);
+    console.error('User list error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });
   }
 });

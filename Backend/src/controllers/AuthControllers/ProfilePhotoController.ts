@@ -2,8 +2,11 @@ import { Request, Response } from 'express';
 import { deletePhoto, savePhoto } from '../../services/photoStorage';
 import User from '../../models/UserModel';
 import { signedInUser } from '../../middleware/requireAuth';
+import { auditMutation } from '../../utils/auditLog';
 
 export const uploadProfilePhoto = async (req: Request, res: Response) => {
+  let photoUrl: string | undefined;
+  let ownerId: string | undefined;
   try {
     if (!req.file) {
       return res.status(400).json({ 
@@ -13,6 +16,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
     }
 
     const userId = signedInUser(req).id;
+    ownerId = String(userId);
 
     // Check if user exists
     const user = await User.findById(userId);
@@ -23,13 +27,17 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
       });
     }
 
-    const photoUrl = await savePhoto(String(userId), req.file);
+    photoUrl = await savePhoto(ownerId, req.file);
 
     // Update user's photoUrl in database
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      { photoUrl },
-      { new: true, runValidators: true }
+    const updatedUser = await auditMutation(
+      req,
+      { action: 'profile_photo_update', targetId: String(userId) },
+      (session) => User.findByIdAndUpdate(
+        userId,
+        { photoUrl },
+        { new: true, runValidators: true, session },
+      ),
     );
 
     res.status(200).json({
@@ -47,7 +55,8 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error('Profile photo upload error:', error);
+    console.error('Profile photo upload error:', error instanceof Error ? error.name : 'unknown error');
+    if (photoUrl && ownerId) await deletePhoto(ownerId, photoUrl);
     
     res.status(500).json({
       success: false,
@@ -69,14 +78,16 @@ export const deleteProfilePhoto = async (req: Request, res: Response) => {
       });
     }
 
-    await deletePhoto(String(userId), user.photoUrl);
-
-    // Update user's photoUrl to empty string
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      { photoUrl: '' },
-      { new: true, runValidators: true }
+    const updatedUser = await auditMutation(
+      req,
+      { action: 'profile_photo_delete', targetId: String(userId) },
+      (session) => User.findByIdAndUpdate(
+        userId,
+        { photoUrl: '' },
+        { new: true, runValidators: true, session },
+      ),
     );
+    await deletePhoto(String(userId), user.photoUrl);
 
     res.status(200).json({
       success: true,
@@ -93,7 +104,7 @@ export const deleteProfilePhoto = async (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error('Profile photo deletion error:', error);
+    console.error('Profile photo deletion error:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({
       success: false,
       message: 'Failed to delete profile photo'
@@ -128,7 +139,7 @@ export const getProfilePhoto = async (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error('Get profile photo error:', error);
+    console.error('Get profile photo error:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({
       success: false,
       message: 'Failed to get profile photo'

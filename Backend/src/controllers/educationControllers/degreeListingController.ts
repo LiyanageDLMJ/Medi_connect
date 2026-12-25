@@ -4,14 +4,13 @@ import { signedInUser } from '../../middleware/requireAuth';
 import { ACCESS_DENIED } from '../../middleware/requireRole';
 import { isRecordOwner } from '../../services/accessControl';
 import { parseTuitionFee } from '../../utils/degreeUtils';
+import { auditMutation } from '../../utils/auditLog';
 import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
 export const createDegree: AsyncRequestHandler = async (req, res, next) => {
   try {
-    console.log("Received degree data:", req.body);
-    console.log("Received file:", req.file);
 
     const {
       degreeName,
@@ -53,15 +52,17 @@ export const createDegree: AsyncRequestHandler = async (req, res, next) => {
     }
 
     const newDegree: IDegree = new Degree(degreeData);
-    console.log("Degree object before save:", newDegree);
     
 
-    const savedDegree = await newDegree.save();
-    console.log("Degree saved successfully:", savedDegree);
+    const savedDegree = await auditMutation(
+      req,
+      { action: 'degree_create', targetId: String(newDegree._id) },
+      (session) => newDegree.save({ session }),
+    );
 
     res.status(201).json(savedDegree);
   } catch (error: any) {
-    console.error("Error creating degree:", error);
+    console.error("Error creating degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error creating degree' });
   }
 };
@@ -100,10 +101,14 @@ export const updateDegree: AsyncRequestHandler = async (req, res, next) => {
       updateData.image = `/image/${req.file.filename}`;
     }
 
-    const updatedDegree = await Degree.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    const updatedDegree = await auditMutation(
+      req,
+      { action: 'degree_update', targetId: req.params.id },
+      (session) => Degree.findByIdAndUpdate(req.params.id, updateData, { new: true, session }),
+    );
     res.status(200).json(updatedDegree);
   } catch (error: any) {
-    console.error("Error updating degree:", error);
+    console.error("Error updating degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error updating degree' });
   }
 };
@@ -174,7 +179,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
     });
   } catch (error: any) {
     if (handleQueryError(res, error)) return;
-    console.error("Error fetching degrees:", error);
+    console.error("Error fetching degrees:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching degrees' });
   }
 };
@@ -188,7 +193,7 @@ export const getDegreeById: AsyncRequestHandler = async (req, res, next) => {
     }
     res.status(200).json(degree);
   } catch (error: any) {
-    console.error("Error fetching degree:", error);
+    console.error("Error fetching degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching degree' });
   }
 };
@@ -206,10 +211,14 @@ export const deleteDegree: AsyncRequestHandler = async (req, res, next) => {
       return;
     }
 
-    await Degree.findByIdAndDelete(req.params.id);
+    await auditMutation(
+      req,
+      { action: 'degree_delete', targetId: req.params.id },
+      (session) => Degree.findByIdAndDelete(req.params.id, { session }),
+    );
     res.status(200).json({ message: 'Degree deleted successfully' });
   } catch (error: any) {
-    console.error("Error deleting degree:", error);
+    console.error("Error deleting degree:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error deleting degree' });
   }
 };
@@ -226,7 +235,7 @@ export const getFilterOptions: AsyncRequestHandler = async (req, res, next) => {
       durations: ['all', ...durations],
     });
   } catch (error: any) {
-    console.error("Error fetching filter options:", error);
+    console.error("Error fetching filter options:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching filter options' });
   }
 };

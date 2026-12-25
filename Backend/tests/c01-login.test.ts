@@ -2,6 +2,7 @@ import request from 'supertest';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
+import AuditLog from '../src/models/AuditLog';
 import { resetRateLimiters } from '../src/middleware/rateLimiters';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from './helpers';
 
@@ -78,9 +79,36 @@ describe('TM-01-03 sign-in', () => {
     expect(unknownEmail.body).toEqual(wrongPassword.body);
   });
 
+  it('uses the same generic response for missing or malformed credentials and audits them anonymously', async () => {
+    const doctor = await createDoctorWithPassword(STRONG_PASSWORD);
+    const wrongPassword = await request(app)
+      .post('/auth/login')
+      .send({ email: doctor.email, password: 'Wrong-Passw0rd' })
+      .expect(401);
+    const missingCredentials = await request(app).post('/auth/login').send({}).expect(401);
+    const malformedEmail = await request(app)
+      .post('/auth/login')
+      .send({ email: { $ne: null }, password: STRONG_PASSWORD })
+      .expect(401);
+
+    expect(missingCredentials.body).toEqual(wrongPassword.body);
+    expect(malformedEmail.body).toEqual(wrongPassword.body);
+    const deniedEvents = await AuditLog.find({ action: 'sign_in', result: 'denied' }).lean();
+    expect(deniedEvents).toHaveLength(3);
+    expect(deniedEvents.every((event) => event.actorId === 'anonymous' && event.actorRole === 'anonymous')).toBe(true);
+  });
+
   it('cannot sign in with a query operator instead of an email or password', async () => {
     await createDoctorWithPassword(STRONG_PASSWORD);
-    await request(app).post('/auth/login').send({ email: { $ne: null }, password: STRONG_PASSWORD }).expect(400);
-    await request(app).post('/auth/login').send({ email: 'doctor@example.com', password: { $ne: null } }).expect(400);
+    const malformedEmail = await request(app)
+      .post('/auth/login')
+      .send({ email: { $ne: null }, password: STRONG_PASSWORD })
+      .expect(401);
+    const malformedPassword = await request(app)
+      .post('/auth/login')
+      .send({ email: 'doctor@example.com', password: { $ne: null } })
+      .expect(401);
+    expect(malformedEmail.body).toEqual({ message: 'Incorrect email or password.' });
+    expect(malformedPassword.body).toEqual(malformedEmail.body);
   });
 });

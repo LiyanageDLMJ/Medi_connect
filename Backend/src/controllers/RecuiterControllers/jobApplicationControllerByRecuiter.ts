@@ -2,8 +2,9 @@ import { Request, Response } from 'express';
 import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
 import { signedInUser } from '../../middleware/requireAuth';
+import { auditMutation } from '../../utils/auditLog';
 import { ACCESS_DENIED } from '../../middleware/requireRole';
-import { ownsJob } from '../../services/accessControl';
+import { canReadApplicationCv } from '../../services/fileAccess';
 import { parsePagination } from '../../utils/queryGuards';
 
 // Get all job applications
@@ -25,7 +26,7 @@ export const getApplications = async (req: Request, res: Response) => {
 
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });
@@ -36,32 +37,35 @@ export const getApplications = async (req: Request, res: Response) => {
 export const markAsViewed = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const recruiterId = signedInUser(req).id;
-
+    const user = signedInUser(req);
     const existing = await JobApplication.findById(id);
     if (!existing) {
       return res.status(404).json({ message: "Application not found" });
     }
-    if (!(await ownsJob(existing.jobId, recruiterId))) {
+    if (!(await canReadApplicationCv(user, existing))) {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
-    const application = await JobApplication.findByIdAndUpdate(
-      id,
-      {
-        viewedByRecruiter: true,
-        viewedAt: new Date(),
-        recruiterId: recruiterId,
-      },
-      { new: true }
+    const application = await auditMutation(
+      req,
+      { action: 'application_viewed', targetId: id },
+      (session) => JobApplication.findOneAndUpdate(
+        { _id: id, jobId: existing.jobId },
+        {
+          viewedByRecruiter: true,
+          viewedAt: new Date(),
+        },
+        { new: true, session },
+      ),
     );
 
+    if (!application) return res.status(404).json({ message: "Application not found" });
     res.status(200).json({
       message: "Application marked as viewed",
       application
     });
   } catch (error: any) {
-    console.error('Error marking as viewed:', error);
+    console.error('Error marking as viewed:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to mark application as viewed"
     });
@@ -72,35 +76,37 @@ export const markAsViewed = async (req: Request, res: Response) => {
 export const updateStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const recruiterId = signedInUser(req).id;
+    const user = signedInUser(req);
     const { status, recruiterFeedback } = req.body;
-
     const existing = await JobApplication.findById(id);
     if (!existing) {
       return res.status(404).json({ message: "Application not found" });
     }
-    if (!(await ownsJob(existing.jobId, recruiterId))) {
+    if (!(await canReadApplicationCv(user, existing))) {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
-    console.log('Updating application:', id, 'with status:', status);
+    const application = await auditMutation(
+      req,
+      { action: 'application_status_update', targetId: id },
+      async (session) => JobApplication.findOneAndUpdate(
+        { _id: id, jobId: existing.jobId },
+        {
+          status,
+          recruiterFeedback: recruiterFeedback || '',
+          lastUpdate: new Date(),
+        },
+        { new: true, session },
+      ).populate('jobId', 'title hospitalName location'),
+    );
 
-    const application = await JobApplication.findByIdAndUpdate(
-      id,
-      {
-        status,
-        recruiterFeedback: recruiterFeedback || '',
-        lastUpdate: new Date(),
-      },
-      { new: true }
-    ).populate('jobId', 'title hospitalName location');
-
+    if (!application) return res.status(404).json({ message: "Application not found" });
     res.status(200).json({
       message: "Application status updated successfully",
       application
     });
   } catch (error: any) {
-    console.error('Error updating status:', error);
+    console.error('Error updating status:', error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to update application status"
     });

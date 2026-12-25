@@ -25,5 +25,5 @@ export const deletePhoto = async (userId: string, photoUrl?: string | null): Pro
   const [, filePath] = (photoUrl || '').split(`/${PHOTO_BUCKET}/`);
   if (!filePath || !filePath.startsWith(`${userId}/`) || !/^[\w-]+\/[\w-]+\.\w+$/.test(filePath)) return;
   const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([filePath]);
-  if (error) console.error('Photo delete failed:', error.message);
+  if (error) console.error('Photo delete failed:', error instanceof Error ? error.name : 'unknown error');
 };

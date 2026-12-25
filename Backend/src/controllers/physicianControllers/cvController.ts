@@ -3,11 +3,12 @@ import CvDoctorUpdate from '../../models/CvUpdate';
 import { supabase } from "../../utils/supabase";
 import { cvPathForOwner } from "../../services/cvStorage";
 import { signedInUser } from "../../middleware/requireAuth";
+import { auditMutation } from "../../utils/auditLog";
 import { ACCESS_DENIED } from "../../middleware/requireRole";
-import { HttpError } from "../../utils/httpError";
-import { parseSearchTerm } from "../../utils/queryGuards";
 import { isRecordOwner } from "../../services/accessControl";
 import { canReadUserCv } from "../../services/fileAccess";
+import User from "../../models/UserModel";
+import { handleQueryError, parseSearchTerm } from "../../utils/queryGuards";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;
@@ -30,10 +31,8 @@ exports.viewDoctorsCv = async (req: Request, res: Response) => {
         const names = users.map(user => user.yourName); // Extract yourName into an array
         res.status(200).json(names);
     } catch (error) {
-        if (error instanceof HttpError) {
-            return res.status(error.status).json({ message: error.message });
-        }
-        console.error(error);
+        if (handleQueryError(res, error)) return;
+        console.error('Doctor CV operation failed:', error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({ message: 'Server error' });
     }
 };
@@ -52,14 +51,13 @@ exports.getDoctorCv = async (req: Request, res: Response) => {
         }
         res.status(200).json(user);
     } catch (error) {
-        console.error(error);
+        console.error('Doctor CV operation failed:', error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({ message: 'Server error' });
     }
 };
 
 export const addDoctorCv = async (req: Request, res: Response) => {
     try {
-        console.log("Received CV data:", req.body);
   
         const { resumeRawUrl, certificationInput: certInput, userId: _ignoredUserId, ...bodyData } = req.body;
         const userId = signedInUser(req).id;
@@ -100,7 +98,6 @@ export const addDoctorCv = async (req: Request, res: Response) => {
             });
         }
 
-        console.log("Resume URL validation passed:", resumeRawUrl);
 
         // Handle certification input
         let certificationInput = [];
@@ -122,13 +119,15 @@ export const addDoctorCv = async (req: Request, res: Response) => {
             userId // Add userId to the CV data
         };
 
-        console.log("Saving doctor data to MongoDB:", doctorData);
 
         // Save to database
         const doctor = new CvDoctorUpdate(doctorData);
-        const result = await doctor.save();
+        const result = await auditMutation(
+            req,
+            { action: 'doctor_cv_create', targetId: String(doctor._id) },
+            (session) => doctor.save({ session }),
+        );
 
-        console.log("Doctor CV saved successfully:", result._id);
 
         res.status(201).json({
             message: "Doctor CV added successfully",
@@ -138,7 +137,7 @@ export const addDoctorCv = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        console.error("Error adding Doctor CV:", error);
+        console.error("Error adding Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Failed to add Doctor CV"
         });
@@ -150,28 +149,31 @@ exports.ReplaceCv = async (req: Request, res: Response) => {
         const user = signedInUser(req);
         const id = req.params.id;
         const existing = await CvDoctorUpdate.findById(id);
-
         if (!existing) {
-            return res.status(404).json({
-                message: "Doctor CV not found"
-            });
+            return res.status(404).json({ message: "Doctor CV not found" });
         }
         if (!isRecordOwner(existing.userId, user)) {
-            return res.status(403).json({
-                message: ACCESS_DENIED
-            });
+            return res.status(403).json({ message: ACCESS_DENIED });
         }
 
-        const data = { ...req.body, userId: user.id };
-        const result = await CvDoctorUpdate.findOneAndReplace({ _id: id }, data, { new: true });
+        // If there's a new resume file, the frontend should handle Supabase upload
+        // and send the new URL in the request body
 
-        res.status(200).json({
+        const data = { ...req.body, userId: user.id };
+        delete data._id;
+        const result = await auditMutation(
+            req,
+            { action: 'doctor_cv_replace', targetId: id },
+            (session) => CvDoctorUpdate.findOneAndReplace({ _id: id }, data, { new: true, session }),
+        );
+        if (!result) return res.status(404).json({ message: "Doctor CV not found" });
+        return res.status(200).json({
             message: "Doctor CV updated successfully",
-            doctorId: result?._id,
+            doctorId: result._id,
             data: result
         });
     } catch (error) {
-        console.error("Error replacing Doctor CV:", error);
+        console.error("Error replacing Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not updated"
         });
@@ -191,21 +193,36 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
             return res.status(403).json({ message: ACCESS_DENIED });
         }
 
-        console.log("Searching for CV with userId:", userId);
 
-        const cvData = await CvDoctorUpdate.findOne({
+        let cvData = await CvDoctorUpdate.findOne({
             userId: userId
         }).sort({ createdAt: -1 });
 
+        // If not found by userId, try to find by user's email (fallback for existing records)
         if (!cvData) {
-            console.log("No CV found for user");
+            const owner = await User.findById(userId);
+
+            if (owner && owner.email) {
+                cvData = await CvDoctorUpdate.findOne({
+                    contactEmail: owner.email
+                }).sort({ createdAt: -1 });
+            }
+            
+            // If still not found, try to find by user's name (another fallback)
+            if (!cvData && owner && owner.name) {
+                cvData = await CvDoctorUpdate.findOne({
+                    yourName: owner.name
+                }).sort({ createdAt: -1 });
+            }
+        }
+
+        if (!cvData) {
             return res.status(404).json({ 
                 message: 'No CV found for this user',
                 hasCv: false 
             });
         }
 
-        console.log("CV found:", cvData.yourName, "with resume URL:", cvData.resumeRawUrl);
 
         res.status(200).json({
             message: 'CV data retrieved successfully',
@@ -220,7 +237,7 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        console.error("Error getting CV by userId:", error);
+        console.error("Error getting CV by userId:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Failed to get CV data"
         });
@@ -232,31 +249,32 @@ exports.updateCv = async (req: Request, res: Response) => {
         const user = signedInUser(req);
         const id = req.params.id;
         const existing = await CvDoctorUpdate.findById(id);
-
         if (!existing) {
-            return res.status(404).json({
-                message: "Doctor CV not found"
-            });
+            return res.status(404).json({ message: "Doctor CV not found" });
         }
         if (!isRecordOwner(existing.userId, user)) {
-            return res.status(403).json({
-                message: ACCESS_DENIED
-            });
+            return res.status(403).json({ message: ACCESS_DENIED });
         }
+
+        // If there's a new resume file, the frontend should handle Supabase upload
+        // and send the new URL in the request body
 
         const data = { ...req.body };
         delete data.userId;
         delete data._id;
-
-        const result = await CvDoctorUpdate.findByIdAndUpdate(id, data, { new: true });
-
-        res.status(200).json({
+        const result = await auditMutation(
+            req,
+            { action: 'doctor_cv_update', targetId: id },
+            (session) => CvDoctorUpdate.findByIdAndUpdate(id, data, { new: true, session }),
+        );
+        if (!result) return res.status(404).json({ message: "Doctor CV not found" });
+        return res.status(200).json({
             message: "Doctor CV updated successfully",
-            doctorId: result?._id,
+            doctorId: result._id,
             data: result
         });
     } catch (error) {
-        console.error("Error updating Doctor CV:", error);
+        console.error("Error updating Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not updated"
         });
@@ -282,6 +300,13 @@ exports.deleteCv = async (req: Request, res: Response) => {
             });
         }
 
+        // Remove the database record and audit event atomically before deleting its stored file.
+        const result = await auditMutation(
+            req,
+            { action: 'doctor_cv_delete', targetId: id },
+            (session) => CvDoctorUpdate.findByIdAndDelete(id, { session }),
+        );
+
         // Extract file path from Supabase URL and delete the file
         if (cv.resumeRawUrl) {
             try {
@@ -295,24 +320,21 @@ exports.deleteCv = async (req: Request, res: Response) => {
                         .remove([filePath]);
                     
                     if (deleteError) {
-                        console.error("Error deleting file from Supabase:", deleteError);
+                        console.error("Error deleting file from Supabase:", deleteError instanceof Error ? deleteError.name : 'unknown error');
                     }
                 }
             } catch (error) {
-                console.error("Error parsing Supabase URL:", error);
+                console.error("Error parsing Supabase URL:", error instanceof Error ? error.name : 'unknown error');
             }
         }
 
-        // Delete the CV document from database
-        const result = await CvDoctorUpdate.findByIdAndDelete(id);
-        
         res.status(200).json({
             message: "Doctor CV deleted successfully",
             doctorId: result?._id
         });
         
     } catch (error) {
-        console.error("Error deleting Doctor CV:", error);
+        console.error("Error deleting Doctor CV:", error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({
             message: "Doctor CV not deleted"
         });

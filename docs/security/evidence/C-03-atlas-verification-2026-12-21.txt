@@ -1,0 +1,25 @@
+C-03 Atlas verification
+Date: 2026-12-21
+Project: Medi Connect
+Database: MediConnect
+
+Application principal: medi_connect_app
+- Application collection listing and user lookup: PASS
+- Insert into audit_logs: PASS
+- Read, update, and delete on audit_logs: DENIED as intended
+
+Reviewer principal: audit_reviewer
+- Read and verify an audit entry: PASS
+- Insert, update, and delete on audit_logs: DENIED as intended
+
+Live application check:
+- Invalid sign-in returned the generic HTTP 401 response.
+- Atlas recorded the event as anonymous / anonymous, denied, with a UTC timestamp.
+- Verified event time: 2026-12-21T17:40:32.386Z
+
+Storage alert:
+- Disk space % used on Data Partition above 80: enabled
+- Email notifications: all project users
+- Existing 90% alert remains enabled
+
+Credentials are not included in this evidence. The reviewer connection string is stored only in the ignored local Backend/.env.audit-reviewer file.

@@ -135,6 +135,14 @@ describe('TM-04-03 saved CVs in cloud storage', () => {
     await request(app).delete(`/CvdoctorUpdate/deleteCv/${forged._id}`).set('Authorization', bearer(attacker)).expect(200);
     expect(bucket.size).toBe(1);
   });
+
+  it('lets the CV owner delete their stored file', async () => {
+    const owner = await createDoctor();
+    const cv = await doctorCv(owner._id, await uploadCv(owner));
+
+    await request(app).delete(`/CvdoctorUpdate/deleteCv/${cv._id}`).set('Authorization', bearer(owner)).expect(200);
+    expect(bucket.size).toBe(0);
+  });
 });
 
 describe('TM-04-03 chat files', () => {
@@ -174,6 +182,25 @@ describe('TM-04-03 chat files', () => {
 describe('profile photos in Supabase', () => {
   const change = (user: any, type = 'image/png') =>
     request(app).put('/profile').set('Authorization', bearer(user)).attach('photo', Buffer.from('img'), { filename: 'me.png', contentType: type });
+
+  it('uploads, retrieves, and deletes a profile photo through its dedicated routes', async () => {
+    const doctor = await createDoctor();
+    const auth = bearer(doctor);
+
+    await request(app).post('/profile-photo/upload').set('Authorization', auth).expect(400);
+    const upload = await request(app)
+      .post('/profile-photo/upload')
+      .set('Authorization', auth)
+      .attach('profilePhoto', Buffer.from('img'), { filename: 'me.png', contentType: 'image/png' })
+      .expect(200);
+    expect(upload.body.data.photoUrl).toContain(`/profile-photos/${doctor._id}/`);
+
+    const photo = await request(app).get(`/profile-photo/${doctor._id}`).set('Authorization', auth).expect(200);
+    expect(photo.body.data.photoUrl).toBe(upload.body.data.photoUrl);
+
+    await request(app).delete('/profile-photo').set('Authorization', auth).expect(200);
+    expect(bucket.size).toBe(0);
+  });
 
   it('stores the photo, and removes it with the account', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);

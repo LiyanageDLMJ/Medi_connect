@@ -47,7 +47,7 @@ const imageStorage = multer.diskStorage({
 export const imageUpload = multer({
   storage: imageStorage,
   fileFilter: (req, file, cb) => {
-    console.log(`Uploading file: ${file.originalname}, Size: ${file.size} bytes, Type: ${file.mimetype}`); // Debug log
+
     const types = ["image/jpeg", "image/png", "image/jpg", "image/webp"];
     if (types.includes(file.mimetype)) {
       cb(null, true);

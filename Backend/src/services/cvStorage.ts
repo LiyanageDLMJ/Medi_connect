@@ -31,8 +31,15 @@ export const cvPathForOwner = (storedUrl: string, ownerId: string): string | nul
 export const readCv = async (filePath: string): Promise<Buffer | null> => {
   const { data, error } = await supabase.storage.from(BUCKET).download(filePath);
   if (error || !data) {
-    console.error('CV storage read failed:', error?.message);
+    console.error('CV storage read failed:', error instanceof Error ? error.name : 'unknown error');
     return null;
   }
   return Buffer.from(await data.arrayBuffer());
+};
+
+export const removeCv = async (storedUrl: string, ownerId: string): Promise<void> => {
+  const filePath = cvPathForOwner(storedUrl, ownerId);
+  if (!filePath) throw new Error('Stored CV path is not owned by the user');
+  const { error } = await supabase.storage.from(BUCKET).remove([filePath]);
+  if (error) throw error;
 };

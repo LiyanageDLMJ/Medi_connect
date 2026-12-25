@@ -3,6 +3,7 @@ import { Server as HttpServer } from "node:http";
 import { getConfig } from "./Config/env";
 import Message from './models/MessageModel';
 import { AuthUser, verifySessionToken } from "./services/sessionToken";
+import { withAuditTransaction, writeAuditEvent } from "./utils/auditLog";
 import { allowSocketMessage, TOO_MANY_MESSAGES } from "./middleware/rateLimiters";
 
 export const UNAUTHORIZED = 'unauthorized';
@@ -14,18 +15,21 @@ interface SessionData {
 type MessageAck = (reply: { ok: boolean; message?: string }) => void;
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
-
-// One room per user, so every open tab gets the message.
 const roomOf = (userId: string) => `user:${userId}`;
-
 const sessionUser = (socket: Socket): AuthUser => (socket.data as SessionData).user;
-
 const textOrUndefined = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 const authenticate = (socket: Socket, next: (err?: Error) => void) => {
   const session = verifySessionToken(socket.handshake.auth?.token);
   if (!session) {
-    next(new Error(UNAUTHORIZED));
+    void writeAuditEvent({
+      actorId: 'anonymous',
+      actorRole: 'anonymous',
+      action: 'socket_authentication',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    }).then(() => next(new Error(UNAUTHORIZED)), () => next(new Error(UNAUTHORIZED)));
     return;
   }
   (socket.data as SessionData).user = session.user;
@@ -41,25 +45,59 @@ const sendMessage = async (io: Server, socket: Socket, payload: unknown, ack: Me
     return;
   }
   if (typeof payload !== 'object' || payload === null) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
     ack({ ok: false, message: 'The message could not be sent.' });
     return;
   }
   const { to, from, message, fileUrl, fileType } = payload as Record<string, unknown>;
   if (from !== undefined && from !== sender.id) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: typeof to === 'string' && OBJECT_ID.test(to) ? to : null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
     ack({ ok: false, message: 'You can only send messages as yourself.' });
     return;
   }
   if (typeof to !== 'string' || !OBJECT_ID.test(to)) {
+    await writeAuditEvent({
+      actorId: sender.id,
+      actorRole: sender.userType,
+      action: 'message_send',
+      targetId: null,
+      result: 'denied',
+      ipAddress: socket.handshake.address || 'unknown',
+    });
     ack({ ok: false, message: 'The message could not be sent.' });
     return;
   }
 
-  const saved = await Message.create({
-    senderId: sender.id,
-    receiverId: to,
-    content: textOrUndefined(message),
-    fileUrl: textOrUndefined(fileUrl),
-    fileType: textOrUndefined(fileType),
+  const saved = await withAuditTransaction({
+    actorId: sender.id,
+    actorRole: sender.userType,
+    action: 'message_send',
+    targetId: to,
+    result: 'success',
+    ipAddress: socket.handshake.address || 'unknown',
+  }, async (session) => {
+    const [created] = await Message.create([{
+      senderId: sender.id,
+      receiverId: to,
+      content: textOrUndefined(message),
+      fileUrl: textOrUndefined(fileUrl),
+      fileType: textOrUndefined(fileType),
+    }], { session });
+    return created;
   });
   io.to(roomOf(to)).to(roomOf(sender.id)).emit("receive_message", {
     _id: saved._id,
@@ -74,7 +112,6 @@ const sendMessage = async (io: Server, socket: Socket, payload: unknown, ack: Me
   ack({ ok: true });
 };
 
-// Attach Socket.IO to an existing HTTP server (created in index.ts)
 export const attachSocket = (httpServer: HttpServer): Server => {
   const io = new Server(httpServer, {
     cors: { origin: [getConfig().frontendUrl] },
@@ -84,7 +121,6 @@ export const attachSocket = (httpServer: HttpServer): Server => {
 
   io.on("connection", (socket) => {
     socket.join(roomOf(sessionUser(socket).id));
-
     socket.on("send_message", (payload: unknown, ack?: unknown) => {
       const reply: MessageAck = typeof ack === 'function' ? (ack as MessageAck) : () => undefined;
       sendMessage(io, socket, payload, reply).catch((err: unknown) => {

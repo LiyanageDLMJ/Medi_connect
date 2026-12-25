@@ -10,6 +10,7 @@ jest.mock('../src/services/mailer', () => ({
 }));
 
 import app from '../src/app';
+import AuditLog from '../src/models/AuditLog';
 import { resetRateLimiters } from '../src/middleware/rateLimiters';
 import { RESET_COOLDOWN_MS } from '../src/services/passwordReset';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from './helpers';
@@ -46,6 +47,12 @@ describe('TM-01-04 forgot password', () => {
     const unknown = await requestReset('nobody@example.com').expect(200);
     expect(known.body).toEqual(unknown.body);
     expect(mockSentLinks.map((mail) => mail.to)).toEqual([doctor.email]);
+    const resetEvents = await AuditLog.find({ action: 'password_reset_request' }).lean();
+    expect(resetEvents).toHaveLength(2);
+    expect(resetEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({ targetId: String(doctor._id) }),
+      expect.objectContaining({ targetId: null }),
+    ]));
   });
 
   it('stores only a hash of the token, which expires in 30 minutes', async () => {

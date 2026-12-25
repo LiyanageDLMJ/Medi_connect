@@ -107,7 +107,7 @@ describe('TM-04-04 headers, TLS and generic errors', () => {
     const res = await request(app).get('/JobSearch/jobs').set('Authorization', bearer(await createDoctor())).expect(500);
     expect(JSON.stringify(res.body)).not.toContain('internal-db-host');
     expect(Object.keys(res.body)).toEqual(['message']);
-    expect(log.mock.calls.some((call) => String(call[1]).includes(detail))).toBe(true);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(detail);
   });
 
   it('gives a generic reply for an invalid record ID', async () => {

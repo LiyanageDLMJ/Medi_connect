@@ -4,6 +4,7 @@ import { parsePagination } from "../../utils/queryGuards";
 import Job from "../../models/Job";
 import mongoose from "mongoose";
 import { signedInUser } from "../../middleware/requireAuth";
+import { auditMutation } from "../../utils/auditLog";
 import { ACCESS_DENIED } from "../../middleware/requireRole";
 import { isRecordOwner } from "../../services/accessControl";
 import { canReadApplicationCv } from "../../services/fileAccess";
@@ -13,7 +14,6 @@ export const addJobApplication = async (req: Request, res: Response) => {
   try {
     const userId = signedInUser(req).id;
 
-    console.log("Request body:", req.body);
     
     const { name, email, phone, experience, jobId } = req.body;
     
@@ -25,11 +25,9 @@ export const addJobApplication = async (req: Request, res: Response) => {
     // Find job using jobId field (not _id)
     const job = await Job.findOne({ jobId: jobId });
     if (!job) {
-      console.log("Job not found with jobId:", jobId);
       return res.status(400).json({ message: "Job not found" });
     }
     
-    console.log("Job found:", job);
     
     // Create the job application
     const newApplication = new JobApplication({
@@ -44,7 +42,11 @@ export const addJobApplication = async (req: Request, res: Response) => {
       userId, // <-- ADD THIS LINE
     });
     
-    const savedApplication = await newApplication.save();
+    const savedApplication = await auditMutation(
+      req,
+      { action: 'job_application_create', targetId: String(newApplication._id) },
+      (session) => newApplication.save({ session }),
+    );
     
     res.status(201).json({
       message: "Application submitted successfully",
@@ -52,7 +54,7 @@ export const addJobApplication = async (req: Request, res: Response) => {
     });
     
   } catch (error: any) {
-    console.error("Error in addJobApplication:", error);
+    console.error("Error in addJobApplication:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to submit application"
     });
@@ -69,7 +71,7 @@ export const getAllJobApplications = async (req: Request, res: Response) => {
     const applications = await JobApplication.find({ jobId: { $in: jobIds } }).skip(skip).limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Error fetching job applications:", error.message);
+    console.error("Error fetching job applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to fetch applications" });
   }
 };
@@ -90,7 +92,7 @@ export const getJobApplicationById = async (req: Request, res: Response) => {
 
     res.status(200).json(application);
   } catch (error: any) {
-    console.error("Error fetching job application:", error.message);
+    console.error("Error fetching job application:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to fetch application" });
   }
 };
@@ -101,7 +103,6 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
     const user = signedInUser(req);
     const { id } = req.params;
     const application = await JobApplication.findById(id);
-
     if (!application) {
       return res.status(404).json({ message: "Application not found" });
     }
@@ -109,10 +110,15 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
-    await JobApplication.findByIdAndDelete(id);
-    res.status(200).json({ message: "Application deleted successfully" });
+    const deletedApplication = await auditMutation(
+      req,
+      { action: 'job_application_delete', targetId: id },
+      (session) => JobApplication.findOneAndDelete({ _id: id, userId: user.id }, { session }),
+    );
+    if (!deletedApplication) return res.status(404).json({ message: "Application not found" });
+    return res.status(200).json({ message: "Application deleted successfully" });
   } catch (error: any) {
-    console.error("Error deleting job application:", error.message);
+    console.error("Error deleting job application:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to delete application" });
   }
 };
@@ -129,7 +135,7 @@ export const getApplicationsByEmail = async (req: Request, res: Response) => {
     
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });
@@ -152,7 +158,7 @@ export const getUserApplications = async (req: Request, res: Response) => {
       .limit(limit);
     res.status(200).json(applications);
   } catch (error: any) {
-    console.error("Failed to fetch applications:", error);
+    console.error("Failed to fetch applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ 
       message: "Failed to fetch applications"
     });
