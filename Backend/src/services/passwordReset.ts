@@ -6,6 +6,8 @@ import User from '../models/UserModel';
 import { auditRequest, buildAuditEvent } from '../utils/auditLog';
 
 export const RESET_LINK_LIFETIME_MINUTES = 30;
+// C-05 / MC-TSP-05 statement 2: waiting period between password reset emails per account.
+export const RESET_COOLDOWN_MS = 2 * 60 * 1000;
 
 const TOKEN_BYTES = 32;
 const TOKEN_FORMAT = /^[0-9a-f]{64}$/;

@@ -1,0 +1,155 @@
+<mxfile host="app.diagrams.net" modified="2026-12-21T15:30:00.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <diagram id="c06-rbac-misuse-case" name="Figure 6 - RBAC Misuse Case Diagram">
+    <mxGraphModel dx="1420" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="&lt;b&gt;Figure 6. Misuse Case Diagram — C-06 Role-Based Access Control and Ownership (MC-TSP-06)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#475569;&quot;&gt;Member 06: A.M.A.D. Weerasinghe (225110A) | Risk: R-06 Elevation of Privilege | Threats: TM-06-01 to TM-06-04&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontSize=15;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="160" y="20" width="1080" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- System Boundary -->
+        <mxCell id="boundary" value="&lt;b&gt;MediConnect System (Backend API &amp;amp; Socket.IO)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;fontSize=13;fontColor=#0f172a;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="250" y="90" width="900" height="720" as="geometry" />
+        </mxCell>
+
+        <!-- Column Headers inside System Boundary -->
+        <mxCell id="hdr-uc" value="&lt;b&gt;Legitimate Use Cases&lt;/b&gt;" style="text;html=1;align=center;fillColor=none;strokeColor=none;fontSize=12;fontColor=#1e40af;" vertex="1" parent="1">
+          <mxGeometry x="285" y="130" width="220" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="hdr-suc" value="&lt;b&gt;Security Use Cases (C-06)&lt;/b&gt;" style="text;html=1;align=center;fillColor=none;strokeColor=none;fontSize=12;fontColor=#166534;" vertex="1" parent="1">
+          <mxGeometry x="590" y="130" width="220" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="hdr-muc" value="&lt;b&gt;Misuse Cases&lt;/b&gt;" style="text;html=1;align=center;fillColor=none;strokeColor=none;fontSize=12;fontColor=#991b1b;" vertex="1" parent="1">
+          <mxGeometry x="895" y="130" width="220" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legitimate Actors (Left) -->
+        <mxCell id="actor-candidates" value="&lt;b&gt;Doctors &amp;amp;&lt;br&gt;Medical Students&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="90" y="290" width="50" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-employers" value="&lt;b&gt;Recruiters &amp;amp;&lt;br&gt;Educational&lt;br&gt;Institutes&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#e0e7ff;strokeColor=#4338ca;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="90" y="540" width="50" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- Misuser Actor (Right) -->
+        <mxCell id="actor-misuser" value="&lt;b&gt;Misuser&lt;/b&gt;&lt;br&gt;(Low-Privileged User)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="405" width="50" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- Row 1: TM-06-01 -->
+        <mxCell id="uc-1" value="Register or&#xa;update profile" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="290" y="185" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="suc-1" value="&amp;laquo;security&amp;raquo;&#xa;Approved roles and&#xa;immutable role" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#14532d;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="595" y="180" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="muc-1" value="MU-06-01&#xa;Assign self a&#xa;privileged role&#xa;(TM-06-01)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.5;fontSize=11.5;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="180" width="210" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Row 2: TM-06-02 -->
+        <mxCell id="uc-2" value="Review applicants or&#xa;manage listings" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4338ca;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="290" y="340" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="suc-2" value="&amp;laquo;security&amp;raquo;&#xa;Server-side RBAC,&#xa;deny by default" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#14532d;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="595" y="335" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="muc-2" value="MU-06-02&#xa;Invoke another role's&#xa;function&#xa;(TM-06-02)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.5;fontSize=11.5;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="335" width="210" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Row 3: TM-06-03 -->
+        <mxCell id="uc-3" value="Manage CV or&#xa;view application" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="290" y="495" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="suc-3" value="&amp;laquo;security&amp;raquo;&#xa;Record-level&#xa;ownership check" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#14532d;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="595" y="490" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="muc-3" value="MU-06-03&#xa;Read or alter another&#xa;owner's record&#xa;(TM-06-03)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.5;fontSize=11.5;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="490" width="210" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Row 4: TM-06-04 -->
+        <mxCell id="uc-4" value="Read private&#xa;conversation" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;strokeWidth=1.5;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="290" y="650" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="suc-4" value="&amp;laquo;security&amp;raquo;&#xa;Check conversation&#xa;membership" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#14532d;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="595" y="645" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="muc-4" value="MU-06-04&#xa;Access another&#xa;conversation&#xa;(TM-06-04)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.5;fontSize=11.5;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="645" width="210" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Actor -> Use Case Associations -->
+        <mxCell id="e-c-1" style="endArrow=none;html=1;strokeColor=#1d4ed8;strokeWidth=1.5;" edge="1" parent="1" source="actor-candidates" target="uc-1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-c-3" style="endArrow=none;html=1;strokeColor=#1d4ed8;strokeWidth=1.5;" edge="1" parent="1" source="actor-candidates" target="uc-3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-c-4" style="endArrow=none;html=1;strokeColor=#1d4ed8;strokeWidth=1.5;" edge="1" parent="1" source="actor-candidates" target="uc-4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e-e-1" style="endArrow=none;html=1;strokeColor=#4338ca;strokeWidth=1.5;" edge="1" parent="1" source="actor-employers" target="uc-1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-e-2" style="endArrow=none;html=1;strokeColor=#4338ca;strokeWidth=1.5;" edge="1" parent="1" source="actor-employers" target="uc-2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-e-3" style="endArrow=none;html=1;strokeColor=#4338ca;strokeWidth=1.5;" edge="1" parent="1" source="actor-employers" target="uc-3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-e-4" style="endArrow=none;html=1;strokeColor=#4338ca;strokeWidth=1.5;" edge="1" parent="1" source="actor-employers" target="uc-4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Misuser -> Misuse Case Associations -->
+        <mxCell id="e-m-1" style="endArrow=none;html=1;strokeColor=#0f172a;strokeWidth=1.6;" edge="1" parent="1" source="actor-misuser" target="muc-1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-m-2" style="endArrow=none;html=1;strokeColor=#0f172a;strokeWidth=1.6;" edge="1" parent="1" source="actor-misuser" target="muc-2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-m-3" style="endArrow=none;html=1;strokeColor=#0f172a;strokeWidth=1.6;" edge="1" parent="1" source="actor-misuser" target="muc-3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-m-4" style="endArrow=none;html=1;strokeColor=#0f172a;strokeWidth=1.6;" edge="1" parent="1" source="actor-misuser" target="muc-4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- <<mitigates>> edges: Security Use Case -> Misuse Case -->
+        <mxCell id="mit-1" value="&amp;laquo;mitigates&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#15803d;strokeWidth=1.6;fontSize=10.5;fontColor=#15803d;endFill=0;" edge="1" parent="1" source="suc-1" target="muc-1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="mit-2" value="&amp;laquo;mitigates&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#15803d;strokeWidth=1.6;fontSize=10.5;fontColor=#15803d;endFill=0;" edge="1" parent="1" source="suc-2" target="muc-2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="mit-3" value="&amp;laquo;mitigates&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#15803d;strokeWidth=1.6;fontSize=10.5;fontColor=#15803d;endFill=0;" edge="1" parent="1" source="suc-3" target="muc-3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="mit-4" value="&amp;laquo;mitigates&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#15803d;strokeWidth=1.6;fontSize=10.5;fontColor=#15803d;endFill=0;" edge="1" parent="1" source="suc-4" target="muc-4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- <<includes>> edges: Legitimate Use Case -> Security Use Case -->
+        <mxCell id="inc-1" value="&amp;laquo;includes&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#1d4ed8;strokeWidth=1.4;fontSize=10.5;fontColor=#1e40af;endFill=0;" edge="1" parent="1" source="uc-1" target="suc-1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc-2" value="&amp;laquo;includes&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#4338ca;strokeWidth=1.4;fontSize=10.5;fontColor=#4338ca;endFill=0;" edge="1" parent="1" source="uc-2" target="suc-2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc-3" value="&amp;laquo;includes&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#1d4ed8;strokeWidth=1.4;fontSize=10.5;fontColor=#1e40af;endFill=0;" edge="1" parent="1" source="uc-3" target="suc-3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc-4" value="&amp;laquo;includes&amp;raquo;" style="endArrow=open;dashed=1;html=1;strokeColor=#1d4ed8;strokeWidth=1.4;fontSize=10.5;fontColor=#1e40af;endFill=0;" edge="1" parent="1" source="uc-4" target="suc-4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- <<threatens>> curved arcs: Misuse Case -> Legitimate Use Case -->
+        <mxCell id="thr-1" value="&amp;laquo;threatens&amp;raquo;" style="endArrow=open;dashed=1;curved=1;html=1;strokeColor=#b91c1c;strokeWidth=1.4;fontSize=10;fontColor=#b91c1c;endFill=0;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="muc-1" target="uc-1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="700" y="148" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="thr-2" value="&amp;laquo;threatens&amp;raquo;" style="endArrow=open;dashed=1;curved=1;html=1;strokeColor=#b91c1c;strokeWidth=1.4;fontSize=10;fontColor=#b91c1c;endFill=0;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="muc-2" target="uc-2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="700" y="302" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="thr-3" value="&amp;laquo;threatens&amp;raquo;" style="endArrow=open;dashed=1;curved=1;html=1;strokeColor=#b91c1c;strokeWidth=1.4;fontSize=10;fontColor=#b91c1c;endFill=0;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="muc-3" target="uc-3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="700" y="458" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="thr-4" value="&amp;laquo;threatens&amp;raquo;" style="endArrow=open;dashed=1;curved=1;html=1;strokeColor=#b91c1c;strokeWidth=1.4;fontSize=10;fontColor=#b91c1c;endFill=0;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="muc-4" target="uc-4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="700" y="612" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Legend -->
+        <mxCell id="legend-box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#cbd5e1;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="250" y="830" width="900" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-uc" value="Use Case" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1d4ed8;strokeWidth=1.3;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="270" y="843" width="95" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-suc" value="Security Use Case" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.3;fontSize=10;fontColor=#14532d;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="385" y="843" width="125" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-muc" value="Misuse Case" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1e293b;strokeColor=#0f172a;strokeWidth=1.3;fontSize=10;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="530" y="843" width="105" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-txt" value="Solid line: actor association &amp;nbsp;|&amp;nbsp; &lt;font color=&quot;#1e40af&quot;&gt;&amp;laquo;includes&amp;raquo;&lt;/font&gt;: enforced security control &amp;nbsp;|&amp;nbsp; &lt;font color=&quot;#15803d&quot;&gt;&amp;laquo;mitigates&amp;raquo;&lt;/font&gt;: counters threat &amp;nbsp;|&amp;nbsp; &lt;font color=&quot;#b91c1c&quot;&gt;&amp;laquo;threatens&amp;raquo;&lt;/font&gt;: targets use case" style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontSize=10.5;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="650" y="843" width="490" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

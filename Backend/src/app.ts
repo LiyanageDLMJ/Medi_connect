@@ -22,6 +22,7 @@ import { getConfig } from "./Config/env";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { requireHttps, securityHeaders } from "./middleware/security";
 import { requireAuth } from "./middleware/requireAuth";
+import { apiLimiter, authLimiter } from "./middleware/rateLimiters";
 import { dropSensitiveFields } from "./utils/sensitiveFields";
 
 const app = express();
@@ -38,13 +39,13 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-// Middleware to parse JSON
-app.use(express.json({ limit: '10mb' })); // or higher if needed
+// Middleware to parse JSON (C-05: tight body cap; files go through Multer)
+app.use(express.json({ limit: '1mb' }));
 
 // Middleware for parsing URL-encoded data
-app.use(express.urlencoded({ extended: true, limit: '10mb' })); // or higher if needed
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-app.use("/auth", LoginRegisterRoutes);
+app.use("/auth", authLimiter, LoginRegisterRoutes);
 // Degree listing images are public catalogue content, shown by the frontend on another origin
 app.use('/image', (_req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -53,6 +54,8 @@ app.use('/image', (_req, res, next) => {
 
 // Routes below need a session token. Public routes go above.
 app.use(requireAuth);
+// C-05: 100 requests per 15 minutes per verified user across all API routes.
+app.use(apiLimiter);
 
 app.use("/api", router);
 app.use("/CvdoctorUpdate", CvDocRouter);

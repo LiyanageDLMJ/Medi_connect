@@ -41,7 +41,11 @@ export const createMedicalCv = async (req: Request, res: Response) => {
  */
 export const getMedicalCvByUser = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { userId } = req.params;
+    if (!(await canReadUserCv(user, userId))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
     const cv = await MedicalStudentCv.findOne({ userId });
     if (!cv) return res.status(404).json({ message: "CV not found" });
     return res.json(cv);
@@ -52,10 +56,11 @@ export const getMedicalCvByUser = async (req: Request, res: Response) => {
 };
 
 /**
- * Update CV by id
+ * Update CV by id (owner only)
  */
 export const updateMedicalCv = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
     const updated = await auditMutation(
       req,
@@ -71,10 +76,11 @@ export const updateMedicalCv = async (req: Request, res: Response) => {
 };
 
 /**
- * Delete CV by id
+ * Delete CV by id (owner only)
  */
 export const deleteMedicalCv = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
     const deleted = await auditMutation(
       req,

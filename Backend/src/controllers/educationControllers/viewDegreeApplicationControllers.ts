@@ -1,9 +1,13 @@
 import { Request, Response, RequestHandler } from "express";
 import DegreeApplication from "../../models/DegreeApplication";
 import Degree from "../../models/Degree";
+import { signedInUser } from "../../middleware/requireAuth";
+import { HttpError } from "../../utils/httpError";
+import { MAX_PAGE_LIMIT, parsePagination, parseSearchTerm } from "../../utils/queryGuards";
 
 export const viewDegreeApplications: RequestHandler = async (req: Request, res: Response) => {
   try {
+    const instituteId = signedInUser(req).id;
     const { 
       status, 
       fromDate, 
@@ -12,8 +16,14 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       search 
     } = req.query;
 
+    // Scope strictly to degrees owned by this educational institute (TM-06-03)
+    const ownedDegrees = await Degree.find({ instituteId }).select('courseId degreeName');
+    const ownedCourseIds = ownedDegrees.map(d => d.courseId);
+
     // Build filter object
-    const filter: any = {};
+    const filter: any = {
+      degreeId: { $in: ownedCourseIds },
+    };
 
     // Status filter
     if (status) {
@@ -31,30 +41,33 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       }
     }
 
-    // Degree program filter
+    // Degree program filter (must stay within owned degrees)
     if (degreeId) {
-      filter.degreeId = Number(degreeId);
+      const requestedId = Number(degreeId);
+      filter.degreeId = ownedCourseIds.includes(requestedId) ? requestedId : -1;
     }
 
     // Search filter (name, email, or degree name)
-    if (search) {
-      const searchRegex = new RegExp(search as string, 'i');
-      const degrees = await Degree.find({
-        $or: [
-          { degreeName: searchRegex }
-        ]
-      }).select('courseId');
+    const safeSearch = parseSearchTerm(search);
+    if (safeSearch) {
+      const regexFilter = { $regex: safeSearch, $options: 'i' };
+      const degrees = await Degree.find({ degreeName: regexFilter })
+        .select('courseId')
+        .limit(MAX_PAGE_LIMIT);
 
       filter.$or = [
-        { name: searchRegex },
-        { email: searchRegex },
+        { name: regexFilter },
+        { email: regexFilter },
         { degreeId: { $in: degrees.map(d => d.courseId) } }
       ];
     }
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Fetch applications with filters
     const applications = await DegreeApplication.find(filter)
       .sort({ submissionDate: -1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
 
     // Transform data
@@ -76,13 +89,13 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
 
     // Get available filters for frontend
     const statuses = await DegreeApplication.distinct('status');
-    const degrees = await Degree.find().select('courseId degreeName');
+    const degrees = await Degree.find().select('courseId degreeName').limit(MAX_PAGE_LIMIT);
 
     res.status(200).json({
       applications: transformedApplications,
       filters: {
         statuses,
-        degrees: degrees.map(d => ({
+        degrees: ownedDegrees.map(d => ({
           id: d.courseId,
           name: d.degreeName
         }))

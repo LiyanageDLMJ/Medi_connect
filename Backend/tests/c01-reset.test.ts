@@ -16,6 +16,7 @@ import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from '
 beforeAll(startDatabase, 600000);
 afterEach(async () => {
   mockSentLinks.length = 0;
+  await resetRateLimiters();
   await clearDatabase();
 });
 afterAll(stopDatabase);
@@ -97,6 +98,10 @@ describe('TM-01-04 reset password', () => {
 
   it('refuses an earlier link once a new one is requested', async () => {
     const { doctor, token: first } = await doctorWithResetLink();
+    await User.updateOne(
+      { _id: doctor._id },
+      { resetPasswordLastSentAt: new Date(Date.now() - RESET_COOLDOWN_MS - 1000) }
+    );
     await requestReset(doctor.email).expect(200);
     await resetWith(first).expect(400);
     await resetWith(tokenFromLink(mockSentLinks[1].resetLink)).expect(200);

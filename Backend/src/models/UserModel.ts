@@ -44,6 +44,7 @@ const userSchema = new mongoose.Schema({
   userType: {
     type: String,
     required: [true, 'User type is required'],
+    immutable: true, // C-06 (TM-06-01): role cannot change after account creation
     enum: {
       values: [...USER_TYPES],
       message: '{VALUE} is not a valid user type',
@@ -77,6 +78,11 @@ const userSchema = new mongoose.Schema({
     select: false,
   },
   resetPasswordExpires: {
+    type: Date,
+    default: null,
+    select: false,
+  },
+  resetPasswordLastSentAt: {
     type: Date,
     default: null,
     select: false,

@@ -6,7 +6,10 @@ import AuditLog from '../src/models/AuditLog';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from './helpers';
 
 beforeAll(startDatabase, 600000);
-afterEach(clearDatabase);
+afterEach(async () => {
+  await resetRateLimiters();
+  await clearDatabase();
+});
 afterAll(stopDatabase);
 
 const STRONG_PASSWORD = 'Kandy-Lake-47';

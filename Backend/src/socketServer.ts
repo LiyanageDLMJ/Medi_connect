@@ -39,6 +39,10 @@ const authenticate = (socket: Socket, next: (err?: Error) => void) => {
 
 const sendMessage = async (io: Server, socket: Socket, payload: unknown, ack: MessageAck) => {
   const sender = sessionUser(socket);
+  if (!allowSocketMessage(sender.id)) {
+    ack({ ok: false, message: TOO_MANY_MESSAGES });
+    return;
+  }
   if (typeof payload !== 'object' || payload === null) {
     await writeAuditEvent({
       actorId: sender.id,

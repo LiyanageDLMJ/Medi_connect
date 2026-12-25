@@ -13,10 +13,13 @@ export const getApplications = async (req: Request, res: Response) => {
     const jobs = await Job.find({ recruiterId });
     const jobIds = jobs.map(job => job._id);
 
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Find all applications for those jobs
     const applications = await JobApplication.find({ jobId: { $in: jobIds } })
       .populate('jobId', 'title hospitalName location department')
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .skip(skip)
+      .limit(limit);
 
     res.status(200).json(applications);
   } catch (error: any) {
@@ -27,7 +30,7 @@ export const getApplications = async (req: Request, res: Response) => {
   }
 };
 
-// Mark application as viewed
+// Mark application as viewed (owning recruiter only)
 export const markAsViewed = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -47,10 +50,6 @@ export const markAsViewed = async (req: Request, res: Response) => {
       ),
     );
 
-    if (!application) {
-      return res.status(404).json({ message: "Application not found" });
-    }
-
     res.status(200).json({
       message: "Application marked as viewed",
       application
@@ -63,10 +62,11 @@ export const markAsViewed = async (req: Request, res: Response) => {
   }
 };
 
-// Update application status
+// Update application status (owning recruiter only)
 export const updateStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const recruiterId = signedInUser(req).id;
     const { status, recruiterFeedback } = req.body;
 
     const application = await auditMutation(
@@ -82,10 +82,6 @@ export const updateStatus = async (req: Request, res: Response) => {
         { new: true, session },
       ).populate('jobId', 'title hospitalName location'),
     );
-
-    if (!application) {
-      return res.status(404).json({ message: "Application not found" });
-    }
 
     res.status(200).json({
       message: "Application status updated successfully",

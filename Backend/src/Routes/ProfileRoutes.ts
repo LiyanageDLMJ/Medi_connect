@@ -2,7 +2,9 @@ import express from 'express';
 import { Request, Response } from 'express';
 import User from '../models/UserModel';
 import upload from '../middleware/profilePhotoUpload';
+import { profileUploadLimiter } from '../middleware/rateLimiters';
 import { signedInUser } from '../middleware/requireAuth';
+import { ALL_ROLES, rejectRoleChange, requireRole } from '../middleware/requireRole';
 import { deletePhoto, savePhoto } from '../services/photoStorage';
 import { toPublicProfile } from '../utils/sensitiveFields';
 import { stripSensitiveProfileFields, validateBody } from '../middleware/c02Validation';
@@ -10,6 +12,7 @@ import { profileUpdateSchema } from '../validation/c02Schemas';
 import { auditMutation, auditRequest } from '../utils/auditLog';
 
 const router = express.Router();
+router.use(requireRole(...ALL_ROLES));
 
 router.get('/', async (req: Request, res: Response) => {
   try {

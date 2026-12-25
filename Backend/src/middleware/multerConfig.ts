@@ -31,7 +31,7 @@ const upload = multer({
       cb(new HttpError(400, 'Only PDF files are allowed!'));
     }
   },
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+  limits: { files: 1, fileSize: 5 * 1024 * 1024 } // 5MB limit, one file (C-05)
 });
 
 // Configure multer for image uploads
@@ -55,7 +55,7 @@ export const imageUpload = multer({
       cb(new HttpError(400, "Only image files (JPEG, PNG, JPG, WebP) are allowed"));
     }
   }, // Increased to 5MB to match frontend expectation
-  limits: { fileSize: 20 * 1024 * 1024 } // 20MB limit
+  limits: { files: 1, fileSize: 5 * 1024 * 1024 } // 5MB limit, one file (C-05)
 });
 
 export default upload;

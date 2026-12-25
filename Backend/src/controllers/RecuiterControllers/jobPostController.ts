@@ -8,9 +8,10 @@ import { auditMutation } from "../../utils/auditLog";
 // View all job posts (for current recruiter)
 export const viewJobs = async (req: Request, res: Response) => {
   try {
-    const recruiterId = signedInUser(req).id;
+    const recruiterId = String(signedInUser(req).id);
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     // Find jobs posted by this recruiter
-    const jobs = await JobPost.find({ recruiterId });
+    const jobs = await JobPost.find({ recruiterId: { $eq: recruiterId } }).skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch jobs:", error instanceof Error ? error.name : 'unknown error');
@@ -38,9 +39,10 @@ export const addJob = async (req: Request, res: Response) => {
   }
 };
 
-// Update a job post
+// Update a job post (owning recruiter only)
 export const updateJob = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
     const updatedJob = await auditMutation(
       req,
@@ -52,10 +54,6 @@ export const updateJob = async (req: Request, res: Response) => {
       ),
     );
     
-    if (!updatedJob) {
-      return res.status(404).json({ message: "Job not found" });
-    }
-    
     res.status(200).json({ message: "Job updated successfully", job: updatedJob });
   } catch (error: any) {
     console.error("Failed to update job:", error instanceof Error ? error.name : 'unknown error');
@@ -63,9 +61,10 @@ export const updateJob = async (req: Request, res: Response) => {
   }
 };
 
-// Delete a job post
+// Delete a job post (owning recruiter only)
 export const deleteJob = async (req: Request, res: Response) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
     const deletedJob = await auditMutation(
       req,
@@ -73,10 +72,14 @@ export const deleteJob = async (req: Request, res: Response) => {
       (session) => JobPost.findByIdAndDelete(id, { session }),
     );
 
-    if (!deletedJob) {
+    if (!existing) {
       return res.status(404).json({ message: "Job not found" });
     }
+    if (!isRecordOwner(existing.recruiterId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
+    await JobPost.findByIdAndDelete(id);
     res.status(200).json({ message: "Job deleted successfully" });
   } catch (error: any) {
     console.error("Failed to delete job:", error instanceof Error ? error.name : 'unknown error');
@@ -106,7 +109,8 @@ export const getJobById = async (req: Request, res: Response) => {
 // View all jobs (for job and internship page, not filtered by recruiter)
 export const viewAllJobs = async (req: Request, res: Response) => {
   try {
-    const jobs = await JobPost.find();
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const jobs = await JobPost.find().skip(skip).limit(limit);
     res.status(200).json(jobs);
   } catch (error: any) {
     console.error("Failed to fetch all jobs:", error instanceof Error ? error.name : 'unknown error');

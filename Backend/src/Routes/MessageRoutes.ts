@@ -1,9 +1,14 @@
 import express from 'express';
+import { Types } from 'mongoose';
 import Message from '../models/MessageModel';
 import { signedInUser } from '../middleware/requireAuth';
 import { auditMutation, auditRequest } from '../utils/auditLog';
 
 const router = express.Router();
+router.use(requireRole(...ALL_ROLES));
+
+const isValidObjectId = (value: unknown): value is string =>
+  typeof value === 'string' && Types.ObjectId.isValid(value) && /^[0-9a-fA-F]{24}$/.test(value);
 
 const conversationBetween = (userId: string, otherUserId: string) => ({
   $or: [
@@ -18,9 +23,13 @@ const involving = (userId: string) => ({ $or: [{ senderId: userId }, { receiverI
 router.get('/', async (req, res) => {
   const me = signedInUser(req).id;
   const { user2 } = req.query as { user2?: string };
+  if (user2 !== undefined && !isValidObjectId(user2)) {
+    return res.status(400).json({ message: 'Invalid user ID format' });
+  }
   try {
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
     const filter = user2 ? conversationBetween(me, String(user2)) : involving(me);
-    const msgs = await Message.find(filter).sort({ createdAt: 1 });
+    const msgs = await Message.find(filter).sort({ createdAt: 1 }).skip(skip).limit(limit);
     res.json(msgs);
   } catch (err) {
     console.error('Fetch messages error:', err instanceof Error ? err.name : 'unknown error');
@@ -31,6 +40,7 @@ router.get('/', async (req, res) => {
 // POST /messages
 router.post('/', async (req, res) => {
   try {
+    const me = signedInUser(req).id;
     const { receiverId, content, fileUrl, fileType } = req.body ?? {};
     const senderId = signedInUser(req).id;
     const msg = await auditMutation(
@@ -48,13 +58,14 @@ router.post('/', async (req, res) => {
   }
 });
 
-// DELETE /messages/:id - delete a single message by ID
+// DELETE /messages/:id - delete a single message by ID (conversation members only)
 router.delete('/:id', async (req, res) => {
   try {
+    const user = signedInUser(req);
     const { id } = req.params;
 
     // Validate ObjectId format
-    if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
+    if (!isValidObjectId(id)) {
       return res.status(400).json({ message: 'Invalid message ID format' });
     }
 
@@ -62,6 +73,9 @@ router.delete('/:id', async (req, res) => {
     if (!existing) {
       await auditRequest(req, { action: 'message_delete', result: 'failure', targetId: id });
       return res.status(404).json({ message: 'Message not found' });
+    }
+    if (!isConversationMember(msg, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
     }
 
     await auditMutation(
@@ -80,8 +94,8 @@ router.delete('/:id', async (req, res) => {
 router.delete('/', async (req, res) => {
   const me = signedInUser(req).id;
   const { user2 } = req.query as { user2?: string };
-  if (!user2) {
-    return res.status(400).json({ message: 'user2 is required' });
+  if (!isValidObjectId(user2)) {
+    return res.status(400).json({ message: 'Valid user2 is required' });
   }
   try {
     const result = await auditMutation(
@@ -100,18 +114,28 @@ router.delete('/', async (req, res) => {
 router.get('/latest', async (req, res) => {
   const me = signedInUser(req).id;
   try {
-    const msgs = await Message.find(involving(me)).sort({ createdAt: -1 });
-
-    // Map to latest message per unique conversation
-    const latestMap = new Map();
-    msgs.forEach(msg => {
-      // Conversation key: always store as lower id first for uniqueness
-      const key = [msg.senderId, msg.receiverId].sort((a, b) => a.localeCompare(b)).join('-');
-      if (!latestMap.has(key)) {
-        latestMap.set(key, msg);
-      }
-    });
-    res.json(Array.from(latestMap.values()));
+    const { skip, limit } = parsePagination(req.query as Record<string, unknown>);
+    const latest = await Message.aggregate([
+      { $match: involving(me) },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              { $lte: ['$senderId', '$receiverId'] },
+              { $concat: ['$senderId', '-', '$receiverId'] },
+              { $concat: ['$receiverId', '-', '$senderId'] },
+            ],
+          },
+          doc: { $first: '$$ROOT' },
+        },
+      },
+      { $replaceRoot: { newRoot: '$doc' } },
+      { $sort: { createdAt: -1 } },
+      { $skip: skip },
+      { $limit: limit },
+    ]);
+    res.json(latest);
   } catch (err) {
     console.error('Fetch latest messages error:', err instanceof Error ? err.name : 'unknown error');
     res.status(500).json({ message: 'Server error' });

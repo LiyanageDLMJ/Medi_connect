@@ -70,6 +70,7 @@ export const submitApplication = async (req: Request, res: Response) => {
       degreeId,
       degreeName,
       institution,
+      userId: signedInUser(req).id,
       submissionDate: new Date(),
       status: "Submitted",
     };
