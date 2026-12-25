@@ -5,6 +5,7 @@ import { ACCESS_DENIED } from '../../middleware/requireRole';
 import { isRecordOwner } from '../../services/accessControl';
 import { parseTuitionFee } from '../../utils/degreeUtils';
 import { auditMutation } from '../../utils/auditLog';
+import { applyRegexSearch, handleQueryError, parsePagination } from '../../utils/queryGuards';
 
 type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -177,6 +178,7 @@ export const getAllDegrees: AsyncRequestHandler = async (req, res, next) => {
       total,
     });
   } catch (error: any) {
+    if (handleQueryError(res, error)) return;
     console.error("Error fetching degrees:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching degrees' });
   }

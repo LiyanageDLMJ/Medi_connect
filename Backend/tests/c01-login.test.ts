@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
 import AuditLog from '../src/models/AuditLog';
+import { resetRateLimiters } from '../src/middleware/rateLimiters';
 import { clearDatabase, createDoctor, startDatabase, stopDatabase, User } from './helpers';
 
 beforeAll(startDatabase, 600000);

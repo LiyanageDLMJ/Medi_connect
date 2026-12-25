@@ -44,6 +44,7 @@ router.get('/:userId', async (req: Request, res: Response) => {
 router.put(
   '/',
   upload.single('photo'),
+  rejectRoleChange,
   stripSensitiveProfileFields,
   validateBody(profileUpdateSchema),
   async (req: Request, res: Response) => {

@@ -3,6 +3,7 @@ import validator from "validator";
 import Degree from "../../models/Degree";
 import DegreeApplication from "../../models/DegreeApplication";
 import { auditMutation } from "../../utils/auditLog";
+import { signedInUser } from "../../middleware/requireAuth";
 
 interface ApplicationRequestBody {
   name: string;

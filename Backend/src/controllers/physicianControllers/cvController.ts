@@ -4,6 +4,11 @@ import { supabase } from "../../utils/supabase";
 import { cvPathForOwner } from "../../services/cvStorage";
 import { signedInUser } from "../../middleware/requireAuth";
 import { auditMutation } from "../../utils/auditLog";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadUserCv } from "../../services/fileAccess";
+import User from "../../models/UserModel";
+import { handleQueryError, parseSearchTerm } from "../../utils/queryGuards";
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File;
@@ -26,6 +31,7 @@ exports.viewDoctorsCv = async (req: Request, res: Response) => {
         const names = users.map(user => user.yourName); // Extract yourName into an array
         res.status(200).json(names);
     } catch (error) {
+        if (handleQueryError(res, error)) return;
         console.error('Doctor CV operation failed:', error instanceof Error ? error.name : 'unknown error');
         res.status(500).json({ message: 'Server error' });
     }
@@ -143,39 +149,27 @@ exports.ReplaceCv = async (req: Request, res: Response) => {
         const user = signedInUser(req);
         const id = req.params.id;
         const existing = await CvDoctorUpdate.findById(id);
+        if (!existing) {
+            return res.status(404).json({ message: "Doctor CV not found" });
+        }
+        if (!isRecordOwner(existing.userId, user)) {
+            return res.status(403).json({ message: ACCESS_DENIED });
+        }
 
         // If there's a new resume file, the frontend should handle Supabase upload
         // and send the new URL in the request body
-        
+
+        const data = { ...req.body, userId: user.id };
+        delete data._id;
         const result = await auditMutation(
             req,
             { action: 'doctor_cv_replace', targetId: id },
             (session) => CvDoctorUpdate.findOneAndReplace({ _id: id }, data, { new: true, session }),
         );
-        
-        if (result) {
-            res.status(200).json({
-                message: "Doctor CV updated successfully",
-                doctorId: result._id,
-                data: result
-            });
-        } else {
-            res.status(404).json({
-                message: "Doctor CV not found"
-            });
-        }
-        if (!isRecordOwner(existing.userId, user)) {
-            return res.status(403).json({
-                message: ACCESS_DENIED
-            });
-        }
-
-        const data = { ...req.body, userId: user.id };
-        const result = await CvDoctorUpdate.findOneAndReplace({ _id: id }, data, { new: true });
-
-        res.status(200).json({
+        if (!result) return res.status(404).json({ message: "Doctor CV not found" });
+        return res.status(200).json({
             message: "Doctor CV updated successfully",
-            doctorId: result?._id,
+            doctorId: result._id,
             data: result
         });
     } catch (error) {
@@ -200,27 +194,24 @@ exports.getCvByUserId = async (req: Request, res: Response) => {
         }
 
 
-        const cvData = await CvDoctorUpdate.findOne({
+        let cvData = await CvDoctorUpdate.findOne({
             userId: userId
         }).sort({ createdAt: -1 });
 
         // If not found by userId, try to find by user's email (fallback for existing records)
         if (!cvData) {
-            
-            // Get user's email from the user collection
-            const User = require('../../models/UserModel').default;
-            const user = await User.findById(userId);
-            
-            if (user && user.email) {
-                cvData = await CvDoctorUpdate.findOne({ 
-                    contactEmail: user.email 
+            const owner = await User.findById(userId);
+
+            if (owner && owner.email) {
+                cvData = await CvDoctorUpdate.findOne({
+                    contactEmail: owner.email
                 }).sort({ createdAt: -1 });
             }
             
             // If still not found, try to find by user's name (another fallback)
-            if (!cvData && user && user.name) {
-                cvData = await CvDoctorUpdate.findOne({ 
-                    yourName: user.name 
+            if (!cvData && owner && owner.name) {
+                cvData = await CvDoctorUpdate.findOne({
+                    yourName: owner.name
                 }).sort({ createdAt: -1 });
             }
         }
@@ -258,42 +249,28 @@ exports.updateCv = async (req: Request, res: Response) => {
         const user = signedInUser(req);
         const id = req.params.id;
         const existing = await CvDoctorUpdate.findById(id);
+        if (!existing) {
+            return res.status(404).json({ message: "Doctor CV not found" });
+        }
+        if (!isRecordOwner(existing.userId, user)) {
+            return res.status(403).json({ message: ACCESS_DENIED });
+        }
 
         // If there's a new resume file, the frontend should handle Supabase upload
         // and send the new URL in the request body
-        
+
+        const data = { ...req.body };
+        delete data.userId;
+        delete data._id;
         const result = await auditMutation(
             req,
             { action: 'doctor_cv_update', targetId: id },
             (session) => CvDoctorUpdate.findByIdAndUpdate(id, data, { new: true, session }),
         );
-        
-        if (result) {
-            res.status(200).json({
-                message: "Doctor CV updated successfully",
-                doctorId: result._id,
-                data: result
-            });
-        } else {
-            res.status(404).json({
-                message: "Doctor CV not found"
-            });
-        }
-        if (!isRecordOwner(existing.userId, user)) {
-            return res.status(403).json({
-                message: ACCESS_DENIED
-            });
-        }
-
-        const data = { ...req.body };
-        delete data.userId;
-        delete data._id;
-
-        const result = await CvDoctorUpdate.findByIdAndUpdate(id, data, { new: true });
-
-        res.status(200).json({
+        if (!result) return res.status(404).json({ message: "Doctor CV not found" });
+        return res.status(200).json({
             message: "Doctor CV updated successfully",
-            doctorId: result?._id,
+            doctorId: result._id,
             data: result
         });
     } catch (error) {

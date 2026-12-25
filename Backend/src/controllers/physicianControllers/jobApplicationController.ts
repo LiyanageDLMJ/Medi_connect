@@ -5,6 +5,9 @@ import Job from "../../models/Job";
 import mongoose from "mongoose";
 import { signedInUser } from "../../middleware/requireAuth";
 import { auditMutation } from "../../utils/auditLog";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadApplicationCv } from "../../services/fileAccess";
 
 // Add a new job application
 export const addJobApplication = async (req: Request, res: Response) => {
@@ -99,12 +102,7 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
   try {
     const user = signedInUser(req);
     const { id } = req.params;
-    const deletedApplication = await auditMutation(
-      req,
-      { action: 'job_application_delete', targetId: id },
-      (session) => JobApplication.findByIdAndDelete(id, { session }),
-    );
-
+    const application = await JobApplication.findById(id);
     if (!application) {
       return res.status(404).json({ message: "Application not found" });
     }
@@ -112,8 +110,13 @@ export const deleteJobApplication = async (req: Request, res: Response) => {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
-    await JobApplication.findByIdAndDelete(id);
-    res.status(200).json({ message: "Application deleted successfully" });
+    const deletedApplication = await auditMutation(
+      req,
+      { action: 'job_application_delete', targetId: id },
+      (session) => JobApplication.findOneAndDelete({ _id: id, userId: user.id }, { session }),
+    );
+    if (!deletedApplication) return res.status(404).json({ message: "Application not found" });
+    return res.status(200).json({ message: "Application deleted successfully" });
   } catch (error: any) {
     console.error("Error deleting job application:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: "Failed to delete application" });

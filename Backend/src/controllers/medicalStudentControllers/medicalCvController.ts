@@ -2,6 +2,9 @@ import { Request, Response } from "express";
 import MedicalStudentCv from "../../models/MedicalStudentCv";
 import { signedInUser } from "../../middleware/requireAuth";
 import { auditMutation } from "../../utils/auditLog";
+import { ACCESS_DENIED } from "../../middleware/requireRole";
+import { isRecordOwner } from "../../services/accessControl";
+import { canReadUserCv } from "../../services/fileAccess";
 
 /**
  * Create or replace the signed-in student's CV
@@ -62,10 +65,23 @@ export const updateMedicalCv = async (req: Request, res: Response) => {
   try {
     const user = signedInUser(req);
     const { id } = req.params;
+    const existing = await MedicalStudentCv.findById(id);
+    if (!existing) return res.status(404).json({ message: "CV not found" });
+    if (!isRecordOwner(existing.userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
+
+    const data = { ...req.body };
+    delete data.userId;
+    delete data._id;
     const updated = await auditMutation(
       req,
       { action: 'medical_cv_update', targetId: id },
-      (session) => MedicalStudentCv.findByIdAndUpdate(id, req.body, { new: true, session }),
+      (session) => MedicalStudentCv.findOneAndUpdate(
+        { _id: id, userId: user.id },
+        data,
+        { new: true, session },
+      ),
     );
     if (!updated) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, cv: updated });
@@ -82,10 +98,16 @@ export const deleteMedicalCv = async (req: Request, res: Response) => {
   try {
     const user = signedInUser(req);
     const { id } = req.params;
+    const existing = await MedicalStudentCv.findById(id);
+    if (!existing) return res.status(404).json({ message: "CV not found" });
+    if (!isRecordOwner(existing.userId, user)) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
+
     const deleted = await auditMutation(
       req,
       { action: 'medical_cv_delete', targetId: id },
-      (session) => MedicalStudentCv.findByIdAndDelete(id, { session }),
+      (session) => MedicalStudentCv.findOneAndDelete({ _id: id, userId: user.id }, { session }),
     );
     if (!deleted) return res.status(404).json({ message: "CV not found" });
     return res.json({ success: true, message: "CV deleted" });

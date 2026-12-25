@@ -2,7 +2,10 @@ import express from 'express';
 import { Types } from 'mongoose';
 import Message from '../models/MessageModel';
 import { signedInUser } from '../middleware/requireAuth';
+import { ACCESS_DENIED, ALL_ROLES, requireRole } from '../middleware/requireRole';
+import { isConversationMember } from '../services/accessControl';
 import { auditMutation, auditRequest } from '../utils/auditLog';
+import { parsePagination } from '../utils/queryGuards';
 
 const router = express.Router();
 router.use(requireRole(...ALL_ROLES));
@@ -74,14 +77,17 @@ router.delete('/:id', async (req, res) => {
       await auditRequest(req, { action: 'message_delete', result: 'failure', targetId: id });
       return res.status(404).json({ message: 'Message not found' });
     }
-    if (!isConversationMember(msg, user)) {
+    if (!isConversationMember(existing, user)) {
       return res.status(403).json({ message: ACCESS_DENIED });
     }
 
     await auditMutation(
       req,
       { action: 'message_delete', targetId: id },
-      (session) => Message.findByIdAndDelete(id, { session }),
+      (session) => Message.findOneAndDelete({
+        _id: id,
+        $or: [{ senderId: user.id }, { receiverId: user.id }],
+      }, { session }),
     );
     res.json({ message: 'Message deleted successfully' });
   } catch (err) {

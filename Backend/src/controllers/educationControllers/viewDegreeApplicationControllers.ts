@@ -102,6 +102,10 @@ export const viewDegreeApplications: RequestHandler = async (req: Request, res: 
       }
     });
   } catch (error: unknown) {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ success: false, message: error.message });
+      return;
+    }
     console.error("Error fetching applications:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({
       success: false,

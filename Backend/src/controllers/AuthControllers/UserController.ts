@@ -172,13 +172,15 @@ export const forgotPassword = async (req: Request, res: Response) => {
   const user = await User.findOne({ email: normalizeEmail(email) }).select('email').lean();
   if (user) {
     const token = await createResetToken(user._id, req);
-    void sendPasswordResetEmail({
-      to: user.email,
-      resetLink: resetLinkFor(token),
-      expiresInMinutes: RESET_LINK_LIFETIME_MINUTES,
-    }).catch((err: unknown) => {
-      console.error('Password reset email could not be sent:', err instanceof Error ? err.name : 'unknown error');
-    });
+    if (token) {
+      void sendPasswordResetEmail({
+        to: user.email,
+        resetLink: resetLinkFor(token),
+        expiresInMinutes: RESET_LINK_LIFETIME_MINUTES,
+      }).catch((err: unknown) => {
+        console.error('Password reset email could not be sent:', err instanceof Error ? err.name : 'unknown error');
+      });
+    }
   } else {
     await auditRequest(req, {
       action: 'password_reset_request',

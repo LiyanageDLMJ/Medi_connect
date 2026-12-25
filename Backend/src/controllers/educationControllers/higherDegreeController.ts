@@ -47,6 +47,7 @@ export const getAllHigherDegrees: AsyncRequestHandler = async (req, res, next) =
 
     res.status(200).json({ degrees, total });
   } catch (error: any) {
+    if (handleQueryError(res, error)) return;
     console.error("Error fetching higher degrees:", error instanceof Error ? error.name : 'unknown error');
     res.status(500).json({ message: 'Error fetching higher degrees' });
   }

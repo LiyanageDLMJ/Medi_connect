@@ -19,22 +19,32 @@ const hashResetToken = (token: string) => crypto.createHash('sha256').update(tok
 export const isResetTokenFormat = (token: unknown): token is string =>
   typeof token === 'string' && TOKEN_FORMAT.test(token);
 
-export const createResetToken = async (userId: unknown, req?: Request): Promise<string> => {
+export const createResetToken = async (userId: unknown, req?: Request): Promise<string | null> => {
   const token = crypto.randomBytes(TOKEN_BYTES).toString('hex');
+  const now = new Date();
   const session = await mongoose.startSession();
+  let created = false;
   try {
     await session.withTransaction(async () => {
+      created = false;
       const result = await User.updateOne(
-        { _id: userId },
+        {
+          _id: userId,
+          $or: [
+            { resetPasswordLastSentAt: null },
+            { resetPasswordLastSentAt: { $lte: new Date(now.getTime() - RESET_COOLDOWN_MS) } },
+          ],
+        },
         {
           $set: {
             resetPasswordToken: hashResetToken(token),
-            resetPasswordExpires: new Date(Date.now() + RESET_LINK_LIFETIME_MINUTES * 60 * 1000),
+            resetPasswordExpires: new Date(now.getTime() + RESET_LINK_LIFETIME_MINUTES * 60 * 1000),
+            resetPasswordLastSentAt: now,
           },
         },
         { session },
       );
-      if (result.matchedCount !== 1) throw new Error('Password reset account is no longer available');
+      if (result.matchedCount !== 1) return;
 
       const event = req
         ? buildAuditEvent(req, {
@@ -51,9 +61,16 @@ export const createResetToken = async (userId: unknown, req?: Request): Promise<
             ipAddress: 'unknown',
           };
       await AuditLog.create([{ ...event, createdAt: new Date() }], { session });
+      created = true;
     });
   } finally {
     await session.endSession();
+  }
+  if (!created) {
+    if (req) {
+      await auditRequest(req, { action: 'password_reset_request', result: 'denied', targetId: null });
+    }
+    return null;
   }
   return token;
 };

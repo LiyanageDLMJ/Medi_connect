@@ -3,6 +3,9 @@ import JobApplication from '../../models/JobApplication';
 import Job from '../../models/Job'; // Make sure this import is present
 import { signedInUser } from '../../middleware/requireAuth';
 import { auditMutation } from '../../utils/auditLog';
+import { ACCESS_DENIED } from '../../middleware/requireRole';
+import { canReadApplicationCv } from '../../services/fileAccess';
+import { parsePagination } from '../../utils/queryGuards';
 
 // Get all job applications
 export const getApplications = async (req: Request, res: Response) => {
@@ -34,22 +37,29 @@ export const getApplications = async (req: Request, res: Response) => {
 export const markAsViewed = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const recruiterId = signedInUser(req).id;
+    const user = signedInUser(req);
+    const existing = await JobApplication.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (!(await canReadApplicationCv(user, existing))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
     const application = await auditMutation(
       req,
       { action: 'application_viewed', targetId: id },
-      (session) => JobApplication.findByIdAndUpdate(
-        id,
+      (session) => JobApplication.findOneAndUpdate(
+        { _id: id, jobId: existing.jobId },
         {
           viewedByRecruiter: true,
           viewedAt: new Date(),
-          recruiterId,
         },
         { new: true, session },
       ),
     );
 
+    if (!application) return res.status(404).json({ message: "Application not found" });
     res.status(200).json({
       message: "Application marked as viewed",
       application
@@ -66,14 +76,21 @@ export const markAsViewed = async (req: Request, res: Response) => {
 export const updateStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const recruiterId = signedInUser(req).id;
+    const user = signedInUser(req);
     const { status, recruiterFeedback } = req.body;
+    const existing = await JobApplication.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (!(await canReadApplicationCv(user, existing))) {
+      return res.status(403).json({ message: ACCESS_DENIED });
+    }
 
     const application = await auditMutation(
       req,
       { action: 'application_status_update', targetId: id },
-      async (session) => JobApplication.findByIdAndUpdate(
-        id,
+      async (session) => JobApplication.findOneAndUpdate(
+        { _id: id, jobId: existing.jobId },
         {
           status,
           recruiterFeedback: recruiterFeedback || '',
@@ -83,6 +100,7 @@ export const updateStatus = async (req: Request, res: Response) => {
       ).populate('jobId', 'title hospitalName location'),
     );
 
+    if (!application) return res.status(404).json({ message: "Application not found" });
     res.status(200).json({
       message: "Application status updated successfully",
       application
